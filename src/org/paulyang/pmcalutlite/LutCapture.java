@@ -179,13 +179,20 @@ final class LutCapture {
             if(w<=0||h<=0)throw new IOException("Invalid developed dimensions");
             event("developed","ms="+(SystemClock.elapsedRealtime()-begin)+" "+LutNative.deviceInfo(image));
             float scale=Math.min(300f/w,200f/h);
-            try{preview=Bitmap.createBitmap(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),Bitmap.Config.ARGB_8888);}
+            int reviewWidth=Math.max(1,Math.round(w*scale)),reviewHeight=Math.max(1,Math.round(h*scale));
+            int[] colours=null;
+            try{colours=new int[reviewWidth*reviewHeight];}
             catch(OutOfMemoryError noPreview){event("review_unavailable","thumbnail allocation; capture continues");}
             host.stage("Applying LUT",NAME+" / full grid");long grade=SystemClock.elapsedRealtime();
-            String stats=preview==null?LutNative.deviceLutCached(image,lut):LutNative.deviceLutReview(image,lut,preview);
+            String stats=colours==null?LutNative.deviceLutCached(image,lut):LutNative.deviceLutArgb(image,lut,colours,reviewWidth,reviewHeight);
             event("lut_done","ms="+(SystemClock.elapsedRealtime()-grade)+" "+stats);
             host.stage("Saving","One graded JPEG");storeStarted=true;imageTransferred=true;
             store(image,imageType,"graded");
+            if(colours!=null){
+                try{
+                    preview=Bitmap.createBitmap(colours,reviewWidth,reviewHeight,Bitmap.Config.ARGB_8888);
+                }catch(RuntimeException|OutOfMemoryError unavailable){event("review_unavailable","bitmap creation after save: "+unavailable);}
+            }
             Bitmap result=preview;preview=null;return result;
         }catch(Exception failure){
             event("processing_error",failure.toString());release(filter);filter=null;

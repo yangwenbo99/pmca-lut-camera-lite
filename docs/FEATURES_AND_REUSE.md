@@ -9,10 +9,18 @@ Some older README/version wording is stale; graded-only is the current default.
 
 ## Feature matrix
 
-This matrix describes full target parity. The M1 single-shot subset is implemented
-and host/build-checked; its camera acceptance is pending. See [M1_BUILD.md](M1_BUILD.md)
-for current functionality. Milestones indicate when each row is fully restored;
-device capabilities and verified support remain explicit.
+This matrix describes full target parity, not current feature completion.
+Single-shot capture is demonstrated on 5R/A7 II; review/lifecycle/timing acceptance
+remains open. See the [milestone audit](MILESTONES.md#current-audit-and-next-work)
+for current status and [M1_BUILD.md](M1_BUILD.md) for functionality. Milestones
+indicate when each row is fully restored; support remains device-specific.
+
+Current subset: one fixed Ilford LUT, inherited exposure/size/JPEG quality, basic
+shutter/AF/cancel/exit, graded-only save, SD binary cache/Clear caches, stage text,
+trial static review and bounded logs. There is no LUT selector/importer, repeat
+capture, exposure editor, native-assignment reader, live LUT approximation, gallery,
+save-mode selector or diagnostic-export UI yet. Inherited settings and basic AF
+do not constitute the corresponding controls in the target matrix.
 
 | Function | New UI/behaviour | Milestone and acceptance |
 | --- | --- | --- |
@@ -49,9 +57,12 @@ remembered value and exit restoration; matching the label alone is insufficient.
 
 ## Reuse map
 
-Paths below refer to this repository. Reuse original GPL implementations after
-checking dependencies and provenance; retain notices and relevant tests. Avoid
-copying a complete Activity to obtain a small piece of business logic.
+Paths below are primarily in the original Sony LUT Camera source at the revision
+linked above. Only the selected engine, Java helpers and Capture Test reference
+sources listed in [PROVENANCE.md](PROVENANCE.md) are included in this standalone
+repository; planned reuse files are not already implemented Lite dependencies.
+Reuse GPL implementations after checking dependencies and provenance; retain
+notices and relevant tests. Avoid copying a complete Activity for a small helper.
 
 | Sources | Treatment |
 | --- | --- |
@@ -72,7 +83,7 @@ copying a complete Activity to obtain a small piece of business logic.
 | `android/ui/CompositionGrid.java`, `CaptureSettingsNotice.java`; current-shot thumbnail handling | Reuse functional geometry/content and owned static images; replace `DevelopingPreview`/`DevelopTimeline` animation with plain stage feedback |
 | `android/ui/CameraPage.java`, `PhotoHud.java`; `android/app/LibraryActivity.java`; `android/capture/PreJpegProbeActivity.java` | Benchmark/reference only as whole screens/controllers; implement new thin pages rather than porting synchronous orchestration |
 
-Use existing `android-tests/` and the host scripts as the regression inventory.
+Use the original repository's `android-tests/` and host scripts as the regression inventory.
 Move tests alongside the actual adapted code; original-suite success alone
 does not prove the new callbacks/threading work.
 
@@ -100,11 +111,11 @@ Material decisions, separate from executable-code reuse:
 
 | Material | Current evidence / next action |
 | --- | --- |
-| Capture maps including the successful MAP6 | Sony-origin configuration blobs, even when named `.so`; upstream terms are not established by this repository's GPL. Identify their format/content and permissible delivery path, including suitable on-camera files if available. Confirm how the owner's restriction applies before bundling them in the new app. Calling this “data” alone does not settle the decision. |
-| Ten bundled LUTs | Maintainer-selected; redistribution terms unconfirmed in `ASSET_LICENSES.md`. Reuse the library feature, resolve the bundle contents separately. |
-| Existing reference photograph | Maintainer-supplied for the original app; no general-purpose license asserted. Use generated references for comparison/testing, then confirm or replace the product reference asset. |
-| Noto subset | OFL; retain attribution/notice and rebuild required glyph coverage if text changes. |
-| libjpeg-turbo / NDK runtime | Retain existing upstream/runtime notices for components actually linked. |
+| Capture maps including MAP6 | Current local builds use the pinned, verified non-ELF MAP6/MAP24R1 data dependencies and prefer matching camera-resident maps. Delivery/provenance is recorded in `PROVENANCE.md`; public redistribution terms remain separate from source licensing. |
+| Original ten-LUT bundle | Lite currently includes only Ilford Delta 400. Library selection and the broader asset set remain M3 work; the supplied LUT's public redistribution terms are recorded in `ASSET_LICENSES.md`. |
+| Original reference photograph | Not included in Lite. Use generated references for tests; product reference choice remains open. |
+| Noto subset | Not included in Lite, which currently uses platform text rendering. Retain OFL attribution if later reused. |
+| libjpeg-turbo / NDK runtime | Lite does not currently link libjpeg-turbo. The linked NDK GNU STL notice is packaged; retain notices for any later dependencies. |
 
 See [ASSET_LICENSES.md](../ASSET_LICENSES.md),
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and

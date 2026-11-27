@@ -1,7 +1,10 @@
 # Plain UI comparison and measurement protocol
 
-Status: source/API audit complete to the extent described below; **device
-comparison not yet run**. This document specifies M0 of the [plan](PLAN.md).
+Status reviewed 2026-11-27: source/API audit complete to the extent described
+below; **controlled device comparison not yet run**. M1's plain widgets and
+review experiments demonstrate usability/compatibility on particular paths, not
+a menu-rendering performance winner. `UI_DECISION.md` is still pending.
+This document specifies M0 of the [plan](PLAN.md).
 
 The owner's comparison with Sony's portrait app makes **simpler drawing** the
 leading hypothesis. First isolate its effect: old drawing versus plain drawing,
@@ -9,7 +12,10 @@ with the same content, input and backend workload. Then measure the additional
 benefit of removing blocking UI-thread work. Sony's app is a visual/responsiveness
 reference; its implementation code is not a reuse source.
 
-## 1. What the current source shows
+## 1. What the original source shows
+
+The source paths in this section refer to the original Sony LUT Camera repository,
+not to classes already ported into the standalone Lite implementation.
 
 | Source | Observation | Consequence to test |
 | --- | --- | --- |

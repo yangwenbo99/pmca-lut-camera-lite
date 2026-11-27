@@ -6,6 +6,8 @@ tests=tests
 mkdir -p "$build/pure-tests" "$build/pipeline-tests" "$build/session-tests"
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/CaptureAttempt.java" "$tests/CaptureAttemptTest.java" \
   "$build/generated/Journal.java" "$build/generated/LogWriter.java" "$build/generated/JournalTest.java" "$build/generated/LogWriterTest.java"
+javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/ReviewFit.java" "$tests/ReviewFitTest.java"
+java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.ReviewFitTest
 for name in CaptureAttemptTest JournalTest LogWriterTest; do java -Xmx24m -cp "$build/pure-tests" "org.paulyang.pmcalutlite.$name" "$build/log-test"; done
 find "$tests/stubs" -name '*.java' | sort > "$build/stubs.txt"
 for kind in pipeline session; do

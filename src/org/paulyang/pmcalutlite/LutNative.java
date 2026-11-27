@@ -1,7 +1,5 @@
 package org.paulyang.pmcalutlite;
 
-import android.graphics.Bitmap;
-
 /** Original GPL full-grid engine, using this app's JNI namespace. */
 final class LutNative {
     static {System.loadLibrary("pmcalutlite");}
@@ -10,6 +8,6 @@ final class LutNative {
     static native String deviceLutLoadInfo(long cache);
     static native String deviceInfo(Object image);
     static native String deviceLutCached(Object image,long cache);
-    static native String deviceLutReview(Object image,long cache,Bitmap review);
+    static native String deviceLutArgb(Object image,long cache,int[] colours,int width,int height);
     static native void releaseDeviceLut(long cache);
 }

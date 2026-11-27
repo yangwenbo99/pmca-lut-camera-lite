@@ -1,8 +1,13 @@
 # pmca-lut-camera-lite — implementation plan
 
-Status: **M1 implementation built; camera acceptance pending**, 2026-11-27.
-M0 device comparison is still pending; M1 uses provisional plain Android widgets.
-See [M1_BUILD.md](M1_BUILD.md) for the build and device test procedure.
+Status: **M1 single-shot capture demonstrated on 5R/A7 II; lifecycle/timing
+acceptance still open**, with device evidence through 0.1.11-review1 and cleanup
+candidate 0.1.12-m1. The owner accepts no photo review on 5R and confirms the newest
+tested A7 II build still processes in a few seconds. Performance investigation is
+deferred by request. The cleanup removes colour bars and review-only probes.
+M0 comparison is pending; the menu renderer
+remains provisional. See [current milestone audit](MILESTONES.md#current-audit-and-next-work)
+and [M1_BUILD.md](M1_BUILD.md).
 
 ## Goal and feasibility
 
@@ -86,7 +91,8 @@ additional evidence, not a claim that its existing validation text was updated.
 Use Java 7 / Android API 10 and C++11, with the existing toolchain and release
 package checks. No dependency on modern Android UI libraries is needed.
 
-Proposed layout, to be created during implementation:
+Target layout (capture/session/build/tests exist; library/gallery/settings classes
+below are still planned):
 
 ```text
 pmca-lut-camera-lite/
@@ -209,8 +215,9 @@ M1 retains original-colour preview; this fallback is an M3 deliverable.
 ### Data, builds and provenance
 
 - Pin reused files/commits and record modifications in a source manifest. The
-  current uncommitted Capture Test snapshot needs a source digest as well as
-  its APK digest before it becomes a reproducible dependency.
+  selected Capture Test sources are now included in the standalone checkpoint;
+  original delivered-build hashes are retained in `docs/baseline/` and current
+  build inputs are hashed in `SOURCES.json`.
 - During development, build selected GPL native files from this repository via
   a resolved repository root, as Capture Test does. The release source bundle
   must include those files and dependencies needed by the documented build;
@@ -266,9 +273,9 @@ of truth for progress; this document describes the architecture.
 
 ## Decisions to resolve during implementation
 
-No additional answer is required to use this plan. The project name is chosen;
-the proposed package suffix, launcher label and data directory can be adjusted
-before M1.
+The project name, `org.paulyang.pmcalutlite` package, launcher label and `LUTLITE`
+data location are established by the standalone M1 implementation. They are no
+longer unanswered setup decisions.
 
 M1's local test build retains the working 0.4 Ilford/MAP6 asset pair. MAP6 is
 1680 bytes of non-ELF memory-layout data, installed under a `.so` name for service

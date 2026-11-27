@@ -17,6 +17,7 @@
 #include "uyvy.hpp"
 #include "device_memory_span.hpp"
 #include "device_memory_api.hpp"
+#include "review_argb.hpp"
 namespace {
 void* library(){static void* lib=dlopen("libcameraseq.so",RTLD_NOW);if(!lib)throw std::runtime_error("libcameraseq unavailable");return lib;}
 template<class T>T symbol(const char* name){void* p=dlsym(library(),name);if(!p)throw std::runtime_error("required device-memory symbol unavailable");return reinterpret_cast<T>(p);}
@@ -155,6 +156,20 @@ extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Nat
         std::string result=applyImage(e,image,c.lut,&c.table,c.workers,&target);
         AndroidBitmap_unlockPixels(e,bitmap);pixels=nullptr;return e->NewStringUTF(result.c_str());
     }catch(const std::exception& x){if(pixels)AndroidBitmap_unlockPixels(e,bitmap);fail(e,x.what());return nullptr;}
+}
+extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Native_deviceLutArgb(JNIEnv* e,jclass,jobject image,jlong cache,jintArray colours,jint width,jint height){
+    try{
+        if(!cache)throw std::runtime_error("missing prepared LUT");
+        if(!colours||width<1||height<1||width>300||height>200||e->GetArrayLength(colours)!=width*height)
+            throw std::runtime_error("invalid ARGB review geometry");
+        CachedLut& c=*reinterpret_cast<CachedLut*>(cache);
+        std::vector<jint> pixels(size_t(width)*height);
+        sl::PreviewTarget target{reinterpret_cast<uint8_t*>(pixels.data()),width,height,size_t(width)*4};
+        std::string result=applyImage(e,image,c.lut,&c.table,c.workers,&target);
+        sl::reviewArgb(pixels.data(),pixels.size());
+        e->SetIntArrayRegion(colours,0,pixels.size(),pixels.data());if(e->ExceptionCheck())return nullptr;
+        return e->NewStringUTF(result.c_str());
+    }catch(const std::exception& x){fail(e,x.what());return nullptr;}
 }
 extern "C" JNIEXPORT void JNICALL Java_io_github_englandlobster_lutcamera_Native_devicePreview(JNIEnv* e,jclass,jobject image,jobject bitmap){
     void* pixels=nullptr;

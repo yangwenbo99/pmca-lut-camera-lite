@@ -4,21 +4,20 @@ The goal is the original LUT Camera's functionality and settings, with a deliber
 plain, faster UI. The current M1 implementation is a single-shot subset, not full
 feature parity. Prioritize readable information, physical-key operation and responsiveness.
 
-**Status:** After 0.1.9 delivery, the owner reports that the 5R shutter now fires
-and the saved image looks correctly graded, but the on-screen review is shades
-of red instead of grey. A7 II is reported to work correctly. This is owner-observed
-device evidence; current logs/pixel samples are not yet available locally.
-0.1.9 removes Lite's Sony display-manager/framebuffer overrides from API 0/1,
-following Capture Test's plain Android display approach. Modern display handling
-remains in use on A7 II. The 5R review-colour issue and full lifecycle acceptance
-remain open; the two removed graphics mechanisms have not been isolated as causes.
-The supplied 0.1.6 logs show working AF but a pending exposure on 5R, and two
-successful A7 II shutter/RAW/LUT/store-return sequences. The modern startup path
-retains that version's order and options. Both cameras demonstrate SD binary-cache
-hits. The owner resolved the peaking report through the native MF menu setting;
-temporary AF/MF-button changes do not persist into the app. Full M1 acceptance and
-earlier black-screen/crash reports remain open. UI and messages are English.
-See [device evidence and test procedure](docs/M1_BUILD.md).
+**Latest owner result (0.1.11-review1):** no photo review on 5R; A7 II shows photo
+review and takes only a few seconds to process a shot, including on this newest
+tested version. The missing 5R review was unintended, but the owner accepts it as
+a compromise. Performance investigation is deferred at the owner's request;
+cache pressure remains a hypothesis, not an established cause of the speed gap.
+Single-shot capture and correctly graded saved-image appearance have been reported
+on both bodies. Complete lifecycle and matched timing acceptance remain open.
+
+**Current build: 0.1.12-m1.** Retains Java-created ARGB thumbnails and fitted Canvas
+drawing, removes the colour bars and review-only diagnostic probes, and restores
+the full review area between the header and buttons. Camera acceptance of this
+cleanup build is pending. See [build and camera checks](docs/M1_BUILD.md),
+[Review1 results](docs/SIMPLE_REVIEW.md) and the [milestones](docs/MILESTONES.md).
+The working 0.1.9 baseline is committed as `346fff1`.
 
 Binary LUTs are cached on SD at `LUTLITE/CACHE/ILDEL400.BIN` and reused when valid.
 **Clear caches** erases Lite's SD and private caches on a background thread.
@@ -30,7 +29,7 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.9-m1.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.12-m1.apk` (run from the repository root).
 
 ## Documentation
 

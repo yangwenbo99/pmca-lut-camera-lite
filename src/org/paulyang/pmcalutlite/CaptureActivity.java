@@ -3,8 +3,10 @@ package org.paulyang.pmcalutlite;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.*;
@@ -79,7 +81,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void aspect(float value){review.aspect(value);}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME+" / M1 single-shot",false);record("session","version=0.1.9-m1 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version=0.1.12-m1 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
     }
     private TextView text(int size){TextView view=new TextView(this);view.setTextColor(Color.WHITE);view.setTextSize(size);view.setSingleLine(true);view.setPadding(8,0,8,0);return view;}
     private Button button(LinearLayout row,String label,final Runnable action){
@@ -120,7 +122,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             });
         }});}});
     }
-    private void clearImage(){review.setImageDrawable(null);if(image!=null){image.recycle();image=null;}}
+    private void clearImage(){review.setImageBitmap(null);if(image!=null){image.recycle();image=null;}}
     private void clearCaches(){
         if(clearingCaches)return;clearingCaches=true;
         clearCaches.setEnabled(false);record("cache_clear_requested","");
@@ -171,20 +173,24 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         else if(e.getAction()==KeyEvent.ACTION_DOWN){if(menu)exit();else if(!closing){if(half)session.focus(true);else if(full||centre)session.take();}}
         return true;
     }
-    private final class ReviewView extends ImageView {
-        private final Matrix matrix=new Matrix();private float physicalAspect;
-        ReviewView(){super(CaptureActivity.this);setScaleType(ScaleType.MATRIX);}
+    private final class ReviewView extends View {
+        private final Paint paint=new Paint();private final RectF destination=new RectF();private final float[] bounds=new float[4];
+        private Bitmap bitmap;private float physicalAspect;
+        ReviewView(){super(CaptureActivity.this);paint.setFilterBitmap(true);}
         void aspect(float value){physicalAspect=value;fit();}
-        @Override public void setImageBitmap(Bitmap value){super.setImageBitmap(value);fit();}
+        void setImageBitmap(Bitmap value){bitmap=value;fit();}
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);fit();}
         private void fit(){
-            if(getDrawable()==null||getWidth()==0||getHeight()==0)return;
+            invalidate();if(bitmap==null)return;
             Display display=getWindowManager().getDefaultDisplay();
             float pixelAspect=physicalAspect>0?physicalAspect*display.getHeight()/display.getWidth():1;
-            float w=getDrawable().getIntrinsicWidth(),h=getDrawable().getIntrinsicHeight();
-            if(w<=0||h<=0)return;
-            float scale=Math.min(getWidth()*pixelAspect/w,getHeight()/h);
-            matrix.setScale(scale/pixelAspect,scale);matrix.postTranslate((getWidth()-w*scale/pixelAspect)/2,(getHeight()-h*scale)/2);setImageMatrix(matrix);
+            ReviewFit.into(bitmap.getWidth(),bitmap.getHeight(),getWidth(),getHeight(),pixelAspect,bounds);
+            destination.set(bounds[0],bounds[1],bounds[2],bounds[3]);
+        }
+        @Override protected void onDraw(Canvas canvas){
+            super.onDraw(canvas);canvas.drawColor(Color.BLACK);
+            if(bitmap==null||destination.isEmpty())return;
+            canvas.drawBitmap(bitmap,null,destination,paint);
         }
     }
 }

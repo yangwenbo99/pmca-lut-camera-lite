@@ -18,6 +18,9 @@ into Lite. Reflection calls existing Sony firmware interfaces.
 | Legacy initialization rollback (0.1.7) | Camera-before-LUT and RAW-before-display ordering from the preserved GPL Lite 0.1.0 build and its successful 5R journal; UI-thread display acknowledgement independently implemented. No Sony application code copied |
 | Early graphics and startup input correction (0.1.8) | Restores Lite 0.1.6 graphics-before-camera order while retaining legacy camera-before-LUT loading; independently implemented receive-time input gate and regression tests. No Sony application code copied |
 | Plain legacy display (0.1.9) | Removes Lite-only Sony graphics overrides on API 0/1 to follow Capture Test 0.4's plain Android output approach. Independently implemented display selection/tests; no Sony application code copied |
+| Review diagnostics (historical 0.1.10-diag1) | Independently implemented read-only Java bitmap sampling and generated Canvas/Bitmap swatches. Diagnostic source is archived locally and excluded from the 0.1.12 progress commit; historical observations are retained in docs |
+| Simple review trial (0.1.11-review1) | Independently added numeric-ARGB JNI handoff and Java-created bitmap using the existing GPL fused sampler; explicit fitted Canvas view replaces ImageView scaling. Native processing algorithms and camera/display startup remain unchanged; native bridge and tests are extended |
+| Review cleanup (0.1.12-m1) | Retains the functional numeric-ARGB handoff and fitted Canvas view, removes review-only diagnostic controls/probes/timings, and reclaims the colour-bar area. No Sony application code copied |
 
 Every build includes `assets/SOURCES.json`: source commit **and individual
 working-tree file hashes**, including the Capture Test baseline. The adjacent APK

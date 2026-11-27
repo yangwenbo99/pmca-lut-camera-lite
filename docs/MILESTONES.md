@@ -1,22 +1,70 @@
 # Implementation milestones
 
-Project: **pmca-lut-camera-lite**. Status: M1 implemented and built; device
-acceptance pending. M0 device comparison remains pending; plain Android widgets are
-provisional for M1, not a measured winner.
+Project: **pmca-lut-camera-lite**. Status reviewed **2026-11-27**, with device
+evidence through **0.1.11-review1** and cleanup candidate **0.1.12-m1**.
+Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
+M1 remains open for complete lifecycle checks and matched timings. The owner
+accepts Review1's absent 5R photo review; A7 II shows review and still processes
+in a few seconds on the newest tested version. Colour bars and review-only probes
+are removed for 0.1.12. Performance investigation is deferred by owner request. M0 device
+comparison remains pending; plain Android widgets are provisional, not a measured winner.
 Goal: reproduce original functions and settings with visibly faster, deliberately
 plain drawing. See [PLAN.md](PLAN.md) for architecture and
 [FEATURES_AND_REUSE.md](FEATURES_AND_REUSE.md) for the parity inventory.
 
 ## Roadmap
 
-| Gate | Deliverable | Depends on |
+| Gate | Deliverable | Current status | Depends on |
+| --- | --- | --- | --- |
+| M0 | Measured plain UI comparison and renderer decision | Source/API audit and provisional UI available; comparative prototype/timings and decision pending | Existing source/API audit |
+| M1 | Independent single-shot LUT app | Foundation and capture achieved; review trial and lifecycle/timing acceptance in progress | M0 selection provisional; owner requested proceeding |
+| M2 | Repeat shooting and complete shooting controls | Not implemented; current attempt intentionally allows one shot per launch | M1 |
+| M3 | LUT library/import and live approximation | Single-LUT binary cache and Clear caches already implemented; library/import/fitting/live colour not implemented | M2 |
+| M4 | Save modes, gallery and remaining app settings | Basic graded-only save, thumbnail and bounded logs exist; product workflows not implemented | M3 |
+| M5 | Performance/parity acceptance and release artifacts | Development build/signing/provenance checks exist; product acceptance and public release pending | M4 |
+
+## Current audit and next work
+
+The standalone source checkpoint is `346fff1` (working 0.1.9). The next progress
+checkpoint retains the functional review implementation and milestone audit,
+excluding purely diagnostic code. Build reports identify individual source hashes.
+The historical Review1 artifact is
+`dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
+`c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
+Its source hashes matched the earlier milestone audit. The current source targets
+`dist/PMCALutCameraLite-0.1.12-m1.apk`; its camera acceptance is pending. Prior
+diagnostic sources/APKs are preserved locally outside the progress commit.
+
+| Area | Evidence now available | Still open |
 | --- | --- | --- |
-| M0 | Plain UI prototype, measured comparison and chosen renderer | Existing source/API audit |
-| M1 | Independent single-shot LUT app | M0 selection provisional; owner requested proceeding |
-| M2 | Repeat shooting and complete shooting controls | M1 |
-| M3 | LUT library/import and live approximation | M2 |
-| M4 | Save modes, review/gallery and remaining app settings | M3 |
-| M5 | Performance/parity acceptance and release-ready artifacts | M4 |
+| Build/repository | Standalone repository, pinned data dependencies, Java7/API10 manifest/DEX035, ARMv5/v7, JNI, signature and alignment checks | Public release/source bundle belongs to M5 |
+| Single-shot capture | Owner reports correctly graded saved photos on both bodies; A7 II 0.1.6 and 5R 0.1.9/DIAG1 logs show shutter → RAW → LUT → store return | Store return is not independent file confirmation; repeat shots belong to M2 |
+| Post-capture review | Review1 owner report: no photo review on 5R; A7 II shows review and colour bars. Owner accepts this compromise | Missing 5R review was unintended; cause unestablished without Review1 logs. Earlier DIAG1 cropping/readback findings remain specific to DIAG1 |
+| Lifecycle | Host ownership/cancel/deferred-release tests pass; normal completed-shot exits log settings restore and release on both bodies | Device exits during open/focus/exposure/processing, suspend/resume, and explicit native-shutter-after-exit confirmation |
+| Cache | SD binary cache hits in both bodies' logs; Clear caches and loaded-LUT lifetime covered by host tests | Multi-LUT scheduling/indexing/fitted caches remain M3; camera clear/rebuild acceptance is not recorded |
+| Controls | Physical shutter, basic AF, Cancel and Exit; camera settings inherited | Inheritance is not the planned exposure/focus/settings UI or native custom-key integration |
+| Performance | Stage timings exist; owner confirms newest tested A7 II build still takes a few seconds | 5R speed investigation deferred by request; no matched comparison or proven cache explanation |
+
+**Recommended order from here:**
+
+1. Accept the reported 5R no-review compromise; verify normal native shooting
+   after exit and remaining lifecycle cases. Investigate the requested playback
+   button → native playback handoff; its firmware protocol is still unverified.
+   See [Review1 follow-up](SIMPLE_REVIEW.md#requested-native-playback-and-processing-speed).
+2. Make **M2.1 repeat shooting** the next functional increment, before adding the
+   complete settings/library surface. Keep the single-LUT capture as the baseline.
+3. Complete the bounded M0 list/settings renderer comparison before expanding
+   those screens. It can be prepared independently of the review experiment;
+   successful colour bars do not constitute the widget/Canvas/firmware benchmark.
+4. Continue M2 controls, then M3 library/live approximation and M4 workflows.
+5. Revisit processing speed later, as requested. Available 5R LUT timings are
+   **21.650 s** (0.1.9) and **31.468 s** (DIAG1), with store calls **538 / 532 ms**.
+   These are different shots, not a controlled comparison. Future matched timing
+   and cache-fallback measurements should establish the cause before tuning.
+
+Shot counts, cycle counts and latency percentages below are proposed engineering
+validation targets, not additional owner requirements. Checkboxes describe their
+own work package; completing one does not automatically complete the milestone.
 
 Complete substeps in order unless they are independent. Each substep should be
 a focused change with its own verification, rather than one large rewrite.
@@ -41,6 +89,11 @@ as distinct evidence. No checkbox is complete merely because code was written.
 - [ ] **M0.4 — decide.** Select the simplest renderer meeting the targets and
   document the plain layout rules. Measure backend scheduling changes separately.
 
+Current evidence: [UI_COMPARISON.md](UI_COMPARISON.md) contains the source/API
+audit and experiment proposal. M1 provides plain buttons/status text and image
+experiments, but not the matched list/settings prototype. `UI_DECISION.md` has
+not been created and no renderer performance winner has been measured.
+
 **Completion gate:** physical-key/touch navigation and display geometry work on
 NEX-5R. Target p95 selection response ≤100 ms idle, ≤150 ms under load, draw/layout
 p95 ≤25 ms, and ≥30% lower p95 response in the original laggy scenario. These are
@@ -58,14 +111,22 @@ exist. Full protocol: [UI_COMPARISON.md](UI_COMPARISON.md).
 - [x] **M1.1 — app/build foundation.** Add the proposed
   `org.paulyang.pmcalutlite` package, launcher, JNI namespace, release build and
   source/asset records. Resolve capture-map delivery as described in the plan.
-- [ ] **M1.2 — working capture path.** Port the verified Capture Test 0.4 behaviour
+- [x] **M1.2 — working capture path.** Port the verified Capture Test 0.4 behaviour
   into a camera-owned session, with physical shutter and focused-button activation.
   Use one LUT and the existing full-grid engine; retain the working surface gate.
+  Implemented and host-tested; physical-shutter single-shot capture is demonstrated
+  on the tested 5R/A7 II configurations, with owner-confirmed saved-image appearance.
+  This credits the capture path, not complete review/lifecycle or other-body support.
 - [ ] **M1.3 — simple feedback.** Show real capture/develop/grade/save stages,
   elapsed time and a static current-shot image. Keep input feedback responsive
   while camera/processing workers run.
+  Stage/elapsed feedback is implemented. Review1 shows review and colour bars on
+  A7 II; no review is shown on 5R, accepted by the owner as a compromise. The literal
+  static-image target remains unmet on 5R, but is no longer a functional blocker.
 - [ ] **M1.4 — lifecycle.** Handle pause/exit during open, focus, exposure and
   processing, with owned buffers released and native settings restored.
+  Host tests and normal post-shot release logs exist. The complete device lifecycle
+  and native-shutter-after-exit checks remain outstanding.
 
 **Completion gate:** launch → ready → full-LUT JPEG → native shooting works on
 NEX-5R. Compare the result and matched stage timings with Capture Test 0.4; investigate
@@ -73,8 +134,11 @@ more than 10% median integration overhead. Pass API10/Java7/DEX/JNI/signature ch
 and actual coordinator ownership tests. Capture success and file confirmation
 are reported separately.
 
-Implementation record (2026-11-27): all M1 code is present; M1.2–M1.4 remain
-unchecked until the real-camera gate passes. The release-mode build and actual
+### Earlier implementation history
+
+The entries below record evidence as it arrived; the audit above supersedes their
+then-pending status. Initially, all M1 code was present but M1.2–M1.4 were left
+unchecked pending camera evidence. The release-mode build and actual
 coordinator/pipeline host tests pass, including blocked processing with responsive
 camera-command handling, deferred release, stale image cleanup, cancel races,
 single-store fallback and partial settings restoration. The original capture
@@ -149,7 +213,8 @@ removing a reference difference and passing host tests do not complete the gate.
 
 Owner follow-up after 0.1.9: 5R shutter now fires and its saved image looks correctly
 graded, but the on-screen review is red instead of grey. A7 II is reported to work
-correctly. Current result is owner evidence; the local journals predate 0.1.9.
+correctly. At that point the result was owner evidence and local journals predated
+0.1.9. The later 5R 0.1.9/DIAG1 journals now also confirm the capture sequence.
 Capture has progressed; review-colour and complete lifecycle acceptance remain
 open. Bitmap/display format interpretation is a hypothesis to test independently
 of the working full-resolution capture/LUT path.
@@ -172,6 +237,8 @@ of the working full-resolution capture/LUT path.
 - [ ] **M2.5 — overlay and memory.** Add DISP, all grid choices, compact readouts,
   quality/battery and session preferences. Restore native settings on exit,
   including delayed manual exposure readback and fixed-ring handling.
+  Highest-supported JPEG selection/fallback is also outstanding: current M1
+  deliberately inherits JPEG quality and size from the camera.
 
 **Completion gate:** 20-shot test plus 10 enter/exit cycles pass; native shooting
 works afterward. Exercise rapid dial reversals, menu cancellation, mode changes,
@@ -190,6 +257,9 @@ Recheck UI latency with real readbacks, not only simulated controls.
 - [ ] **M3.2 — efficient preparation.** Add exact caches, selected-LUT priority,
   background indexing/fitting and bounded reference-image caching. Show readiness
   per entry; do not wait for all built-ins before accepting navigation.
+  Already present: the single Ilford LUT's digest-validated SD binary cache, reuse,
+  rebuild/failure handling and Clear caches. This is partial M3.2, not a complete
+  library/preparation scheduler.
 - [ ] **M3.3 — live approximation.** Restore per-LUT approximate/original choices,
   fit-quality notices and capability fallback. Adapt preview/shutter handoff to
   the new capture session and verify original-colour input before full LUT grading.
@@ -253,6 +323,13 @@ checks and no growing resource leak in repeated use. Remaining per-body gaps
 are explicit; support is not inferred from the original app's model list.
 
 ## Progress record
+
+After the standalone 0.1.9 checkpoint (`346fff1`), DIAG1 established incorrect
+photo-thumbnail alpha at Java readback on 5R while its Java-created controls
+displayed correctly. The owner reports A7 II's UI is correct. The owner approved
+trying a simpler review path: [0.1.11-review1](SIMPLE_REVIEW.md) uses numeric ARGB
+handoff, Java bitmap creation and explicit Canvas bounds. Camera acceptance of
+this alternative remains pending.
 
 For each completed substep, append its commit/source identity, verification and
 remaining device checks here or in a linked result summary. Raw logs/video stay

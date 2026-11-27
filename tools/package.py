@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT
 BUILD = Path(sys.argv[2]).resolve()
-APK = ROOT / 'dist/PMCALutCameraLite-0.1.9-m1.apk'
+APK = ROOT / 'dist/PMCALutCameraLite-0.1.12-m1.apk'
 PACKAGE = 'org.paulyang.pmcalutlite'
 REUSED = [ROOT / 'capture-test/src/org/paulyang/capturetest' / (n + '.java')
           for n in ('Exit', 'Journal', 'LogWriter')]
@@ -44,7 +44,7 @@ def prepare():
         (generated / path.name).write_text(text)
     native = [ROOT / 'native' / n for n in (
         'core.cpp', 'core.hpp', 'lut_cache.cpp', 'uyvy.cpp', 'uyvy.hpp',
-        'device_memory.cpp', 'device_memory_api.hpp', 'device_memory_span.hpp')]
+        'device_memory.cpp', 'device_memory_api.hpp', 'device_memory_span.hpp', 'review_argb.hpp')]
     files = REUSED + native + list((APP / 'src').rglob('*.java'))
     files += [APP / 'AndroidManifest.xml', APP / 'native/CMakeLists.txt', APP / 'build.sh', Path(__file__).resolve(), ROOT / 'config/capture-maps.json']
     baseline = list((ROOT / 'capture-test/src').rglob('*.java'))
@@ -116,7 +116,7 @@ def verify():
             assert native[:5] == b'\x7fELF\x01' and native[18:20] == b'\x28\0'
             directory = ROOT / ('out/lut-lite/native-' + abi)
             symbols = subprocess.check_output([str(elf), '-Ws', str(directory / 'libpmcalutlite.so')], text=True)
-            for method in ('devicePreflight', 'prepareDeviceLutBudget', 'deviceLutLoadInfo', 'deviceInfo', 'deviceLutCached', 'deviceLutReview', 'releaseDeviceLut'):
+            for method in ('devicePreflight', 'prepareDeviceLutBudget', 'deviceLutLoadInfo', 'deviceInfo', 'deviceLutCached', 'deviceLutArgb', 'releaseDeviceLut'):
                 assert 'Java_org_paulyang_pmcalutlite_LutNative_' + method in symbols
             objects = list(directory.glob('CMakeFiles/pmcalutlite.dir/**/*.o'))
             assert len(objects) == 4
@@ -125,7 +125,7 @@ def verify():
             assert 'Advanced_SIMD' not in attrs
     badging = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'badging', str(APK)], text=True)
     assert "name='" + PACKAGE + "'" in badging
-    assert "versionCode='10'" in badging and "versionName='0.1.9-m1'" in badging
+    assert "versionCode='13'" in badging and "versionName='0.1.12-m1'" in badging
     assert re.search(r"(?:minSdkVersion|sdkVersion):'10'", badging)
     manifest = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'xmltree', str(APK), '--file', 'AndroidManifest.xml'], text=True)
     assert re.search(r'android:debuggable[^\n]*=false', manifest)

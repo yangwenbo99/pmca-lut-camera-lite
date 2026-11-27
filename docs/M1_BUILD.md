@@ -1,5 +1,16 @@
 # M1 build and camera test
 
+Current candidate: **0.1.12-m1** (versionCode 13), retaining the numeric-ARGB
+thumbnail handoff and fitted Canvas view from [Review1](SIMPLE_REVIEW.md), with
+colour bars, pixel/display probes and review-specific instrumentation removed.
+The review area now extends down to the button row. Normal operational logs remain.
+Historical results below retain their versions; cleanup-build camera checks are pending.
+
+Latest owner evidence on **0.1.11-review1**: no photo review on 5R (accepted as a
+compromise), photo review on A7 II, and A7 II processing still takes only a few
+seconds. This is a written observation, not a new measured stage breakdown.
+The owner requested deferring the 5R performance investigation and moving forward.
+
 ## Build
 
 From the repository root:
@@ -11,7 +22,7 @@ bash build.sh --release
 Uses the repository-local JDK17, Android SDK36 and NDK r16b, overridable through
 `JAVA_HOME`, `ANDROID_SDK`, `ANDROID_NDK`. Requires the existing `out/test.keystore`
 and pinned MAP6/MAP24R1 dependencies from the root bootstrap script. It never replaces the
-signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.9-m1.apk`, checksum
+signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.12-m1.apk`, checksum
 and JSON build/source report. Both invocations produce a non-debuggable test APK.
 
 The independent app is `org.paulyang.pmcalutlite`, labelled **PMCA LUT Camera Lite**.
@@ -26,7 +37,9 @@ development-key build, not a public release.
 - Physical half/full shutter, focused-button activation, AF, Cancel, Clear caches
   and Exit.
 - Real processing stage/elapsed-time feedback; static graded thumbnail up to
-  300×200, fitted to display aspect when the firmware reports it.
+  300×200, fitted to display aspect when the firmware reports it. The native path hands
+  numeric ARGB colours to Java for bitmap creation and draws into an explicit
+  Canvas rectangle. The accepted 5R no-review limitation is described above.
 - Camera command and processing workers are separate; close waits for exposed
   RAW processing/store to finish. Late results cannot display after close.
 - Logs: SD `LUTLITE/DIAG/TEST0.TXT` and `TEST1.TXT`, bounded, asynchronously written
@@ -85,7 +98,7 @@ milestones. A finished store call is labelled as such, not a verified file.
 
 1. Exit any shooting app and bring the development connector forward before
    installing with ADB, or install the APK through PMCA.
-2. Retest NEX-5R with 0.1.9-m1, keeping the settings and scene from the currently
+2. Retest NEX-5R with 0.1.12-m1, keeping the settings and scene from the currently
    working Capture Test 0.4 LUT ON run. First confirm ordinary
    native shooting works. Open Lite and wait for **Ready**. Expected log order:
    `startup_profile ... graphics=plain_android order=camera_lut_raw`,

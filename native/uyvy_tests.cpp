@@ -1,4 +1,5 @@
 #include "uyvy.hpp"
+#include "review_argb.hpp"
 #include <cmath>
 #include <cstdio>
 #include <stdexcept>
@@ -8,6 +9,12 @@
 static int clamp(double x){return std::max(0,std::min(255,int(std::floor(x+0.5))));}
 static void require(bool ok,const char* message){if(!ok)throw std::runtime_error(message);}
 int main(){try{
+    const uint8_t channels[]={0,0,0,255,255,255,255,255,255,0,0,255,0,255,0,255,0,0,255,255,17,34,51,128};
+    const uint32_t expectedColours[]={0xff000000,0xffffffff,0xffff0000,0xff00ff00,0xff0000ff,0x80112233};
+    std::vector<int32_t> colours(7,0x12345678);memcpy(colours.data(),channels,sizeof(channels));
+    sl::reviewArgb(colours.data(),6);
+    for(int i=0;i<6;i++)require(uint32_t(colours[i])==expectedColours[i],"RGBA to Java ARGB channel or alpha mismatch");
+    require(colours[6]==0x12345678,"ARGB conversion exceeded buffer");
     const int width=512,height=128,stride=width*2+32;unsigned seed=17;
     std::vector<uint8_t> original(stride*height+64,0xa7);
     for(int y=0;y<height;y++)for(int x=0;x<width*2;x++){seed=seed*1664525U+1013904223U;original[y*stride+x]=seed>>24;}
@@ -66,6 +73,18 @@ int main(){try{
             sl::apply_uyvy(lut,fused.data(),width,height,stride,workers,true,&sparse,&target);
             require(fused==four,"fused review changed full-resolution output");
             require(fusedReview==separate,"fused review differs from separate pass or changed bounds");
+            // Exercise the new tightly packed, app-owned JNI sampling buffer.
+            auto argbSource=original;std::vector<int32_t> argb(pw*ph+1,0x12345678);
+            sl::PreviewTarget javaTarget{reinterpret_cast<uint8_t*>(argb.data()),pw,ph,size_t(pw)*4};
+            sl::apply_uyvy(lut,argbSource.data(),width,height,stride,workers,true,&sparse,&javaTarget);
+            sl::reviewArgb(argb.data(),pw*ph);
+            require(argbSource==four,"ARGB thumbnail changed full-resolution output");
+            for(int y=0;y<ph;y++)for(int x=0;x<pw;x++){
+                const uint8_t* p=separate.data()+y*ps+x*4;
+                uint32_t expected=0xff000000|(uint32_t(p[0])<<16)|(uint32_t(p[1])<<8)|p[2];
+                require(uint32_t(argb[y*pw+x])==expected,"ARGB thumbnail differs from graded reference or has wrong alpha");
+            }
+            require(argb.back()==0x12345678,"ARGB thumbnail exceeded buffer");
         }
         sl::YuvLutTable bounded(pageBytes);bounded.prepare(lut,original.data(),width,height,stride,4);auto limited=original;
         sl::apply_uyvy(lut,limited.data(),width,height,stride,4,true,&bounded);
@@ -92,5 +111,5 @@ int main(){try{
     for(int i=0;i<256;i++){gray[i*4]=128;gray[i*4+1]=i;gray[i*4+2]=128;gray[i*4+3]=i;}auto saved=gray;
     sl::apply_uyvy(identity,gray.data(),512,1,1024,4);require(gray==saved,"neutral identity changed");
     bool rejected=false;try{sl::apply_uyvy(identity,gray.data(),511,1,1024,4);}catch(const std::exception&){rejected=true;}require(rejected,"odd UYVY width accepted");
-    puts("PASS neutral ramp and invalid geometry");return 0;
+    puts("PASS neutral ramp, invalid geometry, numeric Java ARGB channels/alpha, whole-frame thumbnail and unchanged graded image");return 0;
 }catch(const std::exception& e){fprintf(stderr,"FAIL: %s\n",e.what());return 1;}}
