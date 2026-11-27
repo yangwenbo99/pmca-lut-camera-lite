@@ -1,0 +1,56 @@
+package org.paulyang.pmcalutlite;
+
+import android.os.Handler;
+import android.os.HandlerThread;
+import com.sony.scalar.hardware.avio.DisplayManager;
+import com.sony.scalar.sysutil.didep.Gpelibrary;
+import java.util.concurrent.*;
+
+public final class DisplaySessionTest {
+    static void check(boolean value){if(!value)throw new AssertionError();}
+    static void run(Handler ui,final Runnable action)throws Exception{
+        final CountDownLatch done=new CountDownLatch(1);final Throwable[] failure={null};
+        ui.post(new Runnable(){public void run(){try{action.run();}catch(Throwable e){failure[0]=e;}finally{done.countDown();}}});
+        check(done.await(3,TimeUnit.SECONDS));if(failure[0]!=null)throw new AssertionError(failure[0]);
+    }
+    public static void main(String[] args)throws Exception{
+        HandlerThread thread=new HandlerThread("lite-ui");thread.start();final Handler ui=new Handler(thread.getLooper());
+        final DisplaySession[] session={null};final int[] aspects={0};
+        try{
+            run(ui,new Runnable(){public void run(){
+                session[0]=new DisplaySession(ui,new DisplaySession.Listener(){
+                    public void aspect(float value){DisplayManager.ui();check(value==4f/3);aspects[0]++;}
+                    public void event(String name,String detail){DisplayManager.ui();}
+                });
+                // A failing vendor graphics API must be irrelevant to the plain
+                // 5R path, including show/close calls during capture and teardown.
+                DisplayManager.failRead=true;Gpelibrary.failAcquire=true;
+                try{session[0].open(false);session[0].show();session[0].close();session[0].open(false);session[0].close();}
+                catch(Exception e){throw new AssertionError(e);}
+                check(DisplayManager.opens==0&&Gpelibrary.acquires==0&&Gpelibrary.releases==0&&aspects[0]==0);
+                check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444);
+                DisplayManager.failRead=false;Gpelibrary.failAcquire=false;
+                try{session[0].open(true);session[0].open(true);}catch(Exception e){throw new AssertionError(e);}
+            }});
+            final DisplayManager first=DisplayManager.latest;check(DisplayManager.opens==1&&first.shows==1&&aspects[0]==1);
+            // Firmware callback from a non-UI thread must marshal all graphics work onto UI.
+            first.callback.changed();run(ui,new Runnable(){public void run(){check(aspects[0]==2&&first.shows==2);}});
+            run(ui,new Runnable(){public void run(){first.callback.changed();session[0].close();session[0].close();}});
+            run(ui,new Runnable(){public void run(){check(aspects[0]==2&&first.finishes==1&&first.unregisters==1);}});
+            check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444&&Gpelibrary.releases==1);
+            // An event belonging to the old display cannot affect a new instance.
+            run(ui,new Runnable(){public void run(){try{session[0].open(true);}catch(Exception e){throw new AssertionError(e);}first.callback.changed();}});
+            run(ui,new Runnable(){public void run(){check(aspects[0]==3);session[0].close();}});
+            // Failed setup, including a setter that applied before throwing, restores precision.
+            for(final boolean precisionFailure:new boolean[]{false,true}){
+                run(ui,new Runnable(){public void run(){
+                    DisplayManager.failRead=!precisionFailure;Gpelibrary.failAcquire=precisionFailure;
+                    try{session[0].open(true);throw new AssertionError("setup should fail");}catch(Exception expected){}
+                    check(DisplayManager.latest.finishes==1&&Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444);
+                    session[0].close();DisplayManager.failRead=false;Gpelibrary.failAcquire=false;
+                }});
+            }
+            System.out.println("PASS actual display owner: zero Sony graphics calls on plain path, modern UI-thread calls, callback marshalling, graphics restore, stale events, idempotent close, partial setup cleanup");
+        }finally{thread.quit();}
+    }
+}

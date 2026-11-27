@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "git": [],
+  "files": [
+    {
+      "path": "vendor/sony-picture-effect-plus/app/src/main/lib/armeabi/libunknown16m_PictureEffectPlus_00_00.so",
+      "url": "https://raw.githubusercontent.com/jyswjjgdwtdtj/Sony-PictureEffectPlus/23383c34b855c987c89e7f5922c168e7f610850b/app/src/main/lib/armeabi/libunknown16m_PictureEffectPlus_00_00.so",
+      "sha256": "eb71c58665c1441e9d1dac024711bc86ce56705cf300e367e222a4dc5b59ce6b",
+      "scope": "app"
+    },
+    {
+      "path": "vendor/sony-picture-effect-plus/app/src/main/lib/armeabi/libILDCSC_MUSASHI8Gb24m_PictureEffectPlus_00_01.so",
+      "url": "https://raw.githubusercontent.com/jyswjjgdwtdtj/Sony-PictureEffectPlus/23383c34b855c987c89e7f5922c168e7f610850b/app/src/main/lib/armeabi/libILDCSC_MUSASHI8Gb24m_PictureEffectPlus_00_01.so",
+      "sha256": "843b70399744074e9544d69982d8b37964747f9c93f907389c3c7b9efb759ee0",
+      "scope": "app"
+    }
+  ]
+}

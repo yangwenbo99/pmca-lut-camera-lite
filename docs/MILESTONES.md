@@ -1,0 +1,260 @@
+# Implementation milestones
+
+Project: **pmca-lut-camera-lite**. Status: M1 implemented and built; device
+acceptance pending. M0 device comparison remains pending; plain Android widgets are
+provisional for M1, not a measured winner.
+Goal: reproduce original functions and settings with visibly faster, deliberately
+plain drawing. See [PLAN.md](PLAN.md) for architecture and
+[FEATURES_AND_REUSE.md](FEATURES_AND_REUSE.md) for the parity inventory.
+
+## Roadmap
+
+| Gate | Deliverable | Depends on |
+| --- | --- | --- |
+| M0 | Plain UI prototype, measured comparison and chosen renderer | Existing source/API audit |
+| M1 | Independent single-shot LUT app | M0 selection provisional; owner requested proceeding |
+| M2 | Repeat shooting and complete shooting controls | M1 |
+| M3 | LUT library/import and live approximation | M2 |
+| M4 | Save modes, review/gallery and remaining app settings | M3 |
+| M5 | Performance/parity acceptance and release-ready artifacts | M4 |
+
+Complete substeps in order unless they are independent. Each substep should be
+a focused change with its own verification, rather than one large rewrite.
+Every device gate records APK/source identity, model/firmware, measurements and
+observed limitations. Keep host tests, builds, device UI tests and real captures
+as distinct evidence. No checkbox is complete merely because code was written.
+
+## M0 — prove the plain UI approach
+
+**Deliverable:** a small list/settings/overlay demo and `docs/UI_DECISION.md`.
+
+- [ ] **M0.1 — baseline.** Measure original draw/layout, allocations, input delay
+  and camera-call timing. Record the owner's portrait-app comparison as a visual
+  reference, without copying its code or assuming the cause is already proven.
+- [ ] **M0.2 — simplify drawing.** Prototype fixed rows, flat opaque backgrounds,
+  a rectangular selection highlight, single-pass text and changed-region redraws.
+  Remove decorative animation; keep the same useful content and actions.
+- [ ] **M0.3 — compare implementations.** Compare minimal Canvas and shallow
+  Android widgets against the original renderer under the same workload. Finish
+  the bounded firmware API feasibility check; benchmark usable firmware features
+  where available. An absent menu API is a recorded result, not an open-ended task.
+- [ ] **M0.4 — decide.** Select the simplest renderer meeting the targets and
+  document the plain layout rules. Measure backend scheduling changes separately.
+
+**Completion gate:** physical-key/touch navigation and display geometry work on
+NEX-5R. Target p95 selection response ≤100 ms idle, ≤150 ms under load, draw/layout
+p95 ≤25 ms, and ≥30% lower p95 response in the original laggy scenario. These are
+targets to validate, not measured results. Explain any miss before proceeding;
+do not declare a faster UI based on appearance alone.
+
+**Scope of measurement:** use fixed/generated content and available camera
+baseline now. Rerun import, capture and gallery workloads when those features
+exist. Full protocol: [UI_COMPARISON.md](UI_COMPARISON.md).
+
+## M1 — take one LUT photo in the new app
+
+**Deliverable:** independent APK with the chosen plain UI and a single LUT shot.
+
+- [x] **M1.1 — app/build foundation.** Add the proposed
+  `org.paulyang.pmcalutlite` package, launcher, JNI namespace, release build and
+  source/asset records. Resolve capture-map delivery as described in the plan.
+- [ ] **M1.2 — working capture path.** Port the verified Capture Test 0.4 behaviour
+  into a camera-owned session, with physical shutter and focused-button activation.
+  Use one LUT and the existing full-grid engine; retain the working surface gate.
+- [ ] **M1.3 — simple feedback.** Show real capture/develop/grade/save stages,
+  elapsed time and a static current-shot image. Keep input feedback responsive
+  while camera/processing workers run.
+- [ ] **M1.4 — lifecycle.** Handle pause/exit during open, focus, exposure and
+  processing, with owned buffers released and native settings restored.
+
+**Completion gate:** launch → ready → full-LUT JPEG → native shooting works on
+NEX-5R. Compare the result and matched stage timings with Capture Test 0.4; investigate
+more than 10% median integration overhead. Pass API10/Java7/DEX/JNI/signature checks
+and actual coordinator ownership tests. Capture success and file confirmation
+are reported separately.
+
+Implementation record (2026-11-27): all M1 code is present; M1.2–M1.4 remain
+unchecked until the real-camera gate passes. The release-mode build and actual
+coordinator/pipeline host tests pass, including blocked processing with responsive
+camera-command handling, deferred release, stale image cleanup, cancel races,
+single-store fallback and partial settings restoration. The original capture
+pipeline/compatibility suites also pass. Native fused-review numerical checks
+use generated LUTs/images. Owner testing of 0.1.0-m1 subsequently found A7 II and
+NEX-5R startup failures; one 5R session also completed processing and returned from
+the graded save. Version 0.1.1-m1 changes map selection and LUT cache storage;
+replacement device acceptance remains pending. [Evidence and test procedure](M1_BUILD.md).
+
+Follow-up: 0.1.1-m1 passes A7 II map/LUT preparation but fails RAW callback
+registration. Owner also reports a new 5R setup hang, lost UI and eventual crash;
+the updated 5R log is pending. 0.1.2-m1 explicitly starts preview before RAW
+registration and adds precise setup/lifecycle diagnostics. Device acceptance
+remains open.
+
+0.1.2-m1 subsequently timed out waiting for preview on both cameras (A7 II logs
+provided). 0.1.3-m1 corrects the remaining automatic-preview-on-open mismatch and
+adds a regression for an initial notification emitted before listener installation.
+Device acceptance is still pending; see [M1_BUILD.md](M1_BUILD.md).
+
+0.1.3 logs now locate A7 II failure at the first null-options RAW registration;
+5R reaches worker Ready but the owner reports disappearing UI/crash. 0.1.4 uses
+explicit initial registration options and UI-owned graphics before LUT preparation
+and camera acquisition. Targeted host regressions cover those changes; device
+acceptance and the crash/black-screen investigation remain open.
+
+The supplied A7 II 0.1.4 log confirms that the first registration still fails with
+explicit options. Preview starts and cleanup returns in this run, but there is no
+capture. The null-options hypothesis did not yield a fix; system/service logs are
+needed to investigate the rejection. See [M1_BUILD.md](M1_BUILD.md).
+
+The 5R 0.1.4 log reaches visible Ready but stalls after the capture request,
+without shutter-success or RAW. 0.1.5 restores Capture Test startup for Sony API
+0/1 and retains explicit preview for newer APIs. It also enables SD binary LUT
+caching and adds Clear caches. Hardware capture and cache-hit timing still await
+validation; these changes do not complete the M1 gate.
+
+Both failures persist in 0.1.5. 0.1.6 restores a lost canonical-map-path step from
+the 5R PoC/Lite 0.1.0 and aligns modern camera-open defaults and full parameter
+writes with the original app. A linked-directory test reproduces the path
+regression; hardware causality and successful capture are still unconfirmed.
+
+The supplied 0.1.6 journals now show two A7 II shutter/RAW/LUT/store-return
+sequences and real binary-cache hits on both cameras. The owner confirms A7 II
+AF works with externally selected AF-S; the AF-button complaint and missing MF
+peaking remain open. One A7 II session changes AF to MF during startup; the cause
+is not established. On 5R, AF succeeds but exposure stays pending until canceled.
+Installed/canonical map paths are identical, ruling out the map-alias explanation
+for that run. Initialization order still differs from successful Lite 0.1.0;
+its effect has not been isolated. M1 capture/lifecycle acceptance remains open.
+
+0.1.7 restores API 0/1 camera-before-LUT and RAW-before-graphics startup, checked
+against the preserved successful Lite 0.1.0 build. Modern startup retains the
+A7 II 0.1.6 order/options. Host order and setup-cancellation regressions pass;
+5R capture recovery remains unconfirmed on hardware. The owner resolved the
+peaking report through the native MF menu setting; no peaking change is needed.
+
+Owner follow-up on 0.1.7: live view remains but the UI disappears/freezes and
+shutter input is unresponsive. The supplied journal completes RAW-map registration
+in 49 ms and reaches UI Ready; no capture request or crash is recorded. 0.1.8 moves
+graphics acquisition before camera open while retaining legacy camera-before-LUT
+ordering, and rejects early input before queuing it. A host regression reproduces
+and corrects startup half-release issuing an unwanted AF cancel. Hardware UI and
+shutter recovery remain pending; the early press is not an established crash cause.
+
+0.1.8 owner result: 5R shutter still fails. The owner confirms that unchanged
+Capture Test 0.4 with LUT ON currently works under the same settings. 0.1.9 removes
+Lite's Sony display-manager/framebuffer/output overrides on API 0/1 and follows
+the PoC's plain Android display approach. Modern display handling is retained.
+Acceptance requires both responsive UI and a real 5R LUT capture on this APK;
+removing a reference difference and passing host tests do not complete the gate.
+
+Owner follow-up after 0.1.9: 5R shutter now fires and its saved image looks correctly
+graded, but the on-screen review is red instead of grey. A7 II is reported to work
+correctly. Current result is owner evidence; the local journals predate 0.1.9.
+Capture has progressed; review-colour and complete lifecycle acceptance remain
+open. Bitmap/display format interpretation is a hypothesis to test independently
+of the working full-resolution capture/LUT path.
+
+## M2 — repeat shooting and reproduce shooting settings
+
+**Deliverable:** usable shooting session with original exposure/focus controls.
+
+- [ ] **M2.1 — repeat captures.** Complete/release each shot and rearm explicitly;
+  distinguish exposure, processing, store return, confirmation and recovery.
+  Prove 20 consecutive graded shots in one session before layering more controls.
+- [ ] **M2.2 — exposure.** Implement P/A/S/M, aperture, shutter, EV, ISO and WB;
+  support button-only editors and software modes on dial-less bodies. Preserve
+  preview/confirm/cancel ordering and show requested versus confirmed values.
+- [ ] **M2.3 — native assignments.** Honour logical/custom keys, wheel assignments,
+  Tv/Av swap, marked EV dial, program shift and press-time hold/toggle bindings.
+  Verify releases arriving during capture are eventually applied correctly.
+- [ ] **M2.4 — focus and other settings.** Restore focus mode/area/point, face
+  priority, AF feedback, MF/DMF magnifier/ring assistance, metering and flash.
+- [ ] **M2.5 — overlay and memory.** Add DISP, all grid choices, compact readouts,
+  quality/battery and session preferences. Restore native settings on exit,
+  including delayed manual exposure readback and fixed-ring handling.
+
+**Completion gate:** 20-shot test plus 10 enter/exit cycles pass; native shooting
+works afterward. Exercise rapid dial reversals, menu cancellation, mode changes,
+held-button release and magnifier exit. For each setting check its entry point,
+choices/default, application, cancellation, persistence and restoration against
+the original. Mark body-specific controls pending until tested on suitable hardware.
+Recheck UI latency with real readbacks, not only simulated controls.
+
+## M3 — restore LUT management and live colour preview
+
+**Deliverable:** original LUT workflow through plain lists and functional images.
+
+- [ ] **M3.1 — library.** Add selection, built-ins, import results and deletion,
+  preserving CUBE limits, TITLE names, deduplication and source files. Add explicit
+  import from the original library into independent app metadata.
+- [ ] **M3.2 — efficient preparation.** Add exact caches, selected-LUT priority,
+  background indexing/fitting and bounded reference-image caching. Show readiness
+  per entry; do not wait for all built-ins before accepting navigation.
+- [ ] **M3.3 — live approximation.** Restore per-LUT approximate/original choices,
+  fit-quality notices and capability fallback. Adapt preview/shutter handoff to
+  the new capture session and verify original-colour input before full LUT grading.
+  On bodies without RGB matrix/gamma support (including NEX-5R), calibrate and fit
+  native Creative Style/colour/WB settings instead. Verify supported parameters,
+  fit quality, restoration of the user's capture baseline and absence of double
+  grading. This owner-approved fallback uses the camera's live image pipeline.
+
+**Completion gate:** 10- and 100-entry libraries remain responsive during import
+and fitting; stale image results never replace the selected reference. Verify
+reference colour/orientation with generated fixtures. Shoot with multiple LUTs
+and repeat M2's 20-shot gate with approximate preview enabled. Corrupt/missing
+caches rebuild without losing LUT sources or settings.
+
+## M4 — complete save modes, playback and app settings
+
+**Deliverable:** feature-complete Lite candidate with plain presentation.
+
+- [ ] **M4.1 — save options.** Restore graded-only default, +original JPEG and
+  +RAW. Integrate completion/index/catalog handling, bounded JPEG confirmation,
+  correct record counts and ownership. Keep known overlap behaviour where supported.
+- [ ] **M4.2 — review and gallery.** Add immediate original/LUT comparison,
+  orientation/aspect-correct images, gallery navigation, info toggle and bounded
+  preload. Support old photo-record import without copying image files.
+- [ ] **M4.3 — deletion and handoff.** Confirm deletion, release the camera, then
+  delete via Sony's media index. Handle original/RAW pairing and return to the
+  preceding photo; half-press reopens shooting.
+- [ ] **M4.4 — remaining settings and diagnostics.** Complete the original more/
+  settings menus, save/preview preferences, diagnostic export, test-connection
+  entry and actionable error feedback. Keep progress text/static thumbnails;
+  do not restore decorative animation as a parity requirement.
+
+**Completion gate:** 10 shots per supported save mode on each acceptance body;
+correct file pairing and full dimensions; gallery browse/delete/return works.
+Check all settings against the parity matrix. Test delayed/missing callbacks,
+late index publication, canceled actions and close with outstanding work using
+host fault injection; check ordinary card/lifecycle cases on hardware. No new
+full ARW/original-file reread is required. Rerun UI targets during storage work.
+
+## M5 — demonstrate the improvement and prepare distribution
+
+**Deliverable:** measured feature/parity report and release-ready APK/source bundle.
+
+- [ ] **M5.1 — parity audit.** Account for every original function and setting in
+  the matrix. Record implemented/tested/body-unavailable status; decoration is
+  intentionally simplified, while useful information/actions remain available.
+- [ ] **M5.2 — performance acceptance.** Repeat matched original-versus-Lite
+  scenarios for navigation, settings, import, processing and gallery. Report
+  median/p95/max, draw cost and memory, identifying drawing and scheduling gains.
+- [ ] **M5.3 — compatibility and lifecycle.** Validate NEX-5R and A6300, then
+  available A7 II/A7R/RX1R II class bodies for APS-C geometry, late/absent callbacks,
+  aperture rings, native controls and LCD/EVF switching. Test natural standby/wake
+  and repeated native-camera return. Record actual per-model evidence.
+- [ ] **M5.4 — artifacts.** Build/verify release APK, complete source bundle,
+  notices and checksums. Identify the exact camera-tested APK and publish build/
+  install instructions. Publish a public release when the owner requests it.
+
+**Completion gate:** functional/settings parity and a significant responsiveness
+improvement are demonstrated on the primary body, with complete output-quality
+checks and no growing resource leak in repeated use. Remaining per-body gaps
+are explicit; support is not inferred from the original app's model list.
+
+## Progress record
+
+For each completed substep, append its commit/source identity, verification and
+remaining device checks here or in a linked result summary. Raw logs/video stay
+under the repository's local `results/` directory. Build-time `SOURCES.json` and
+the adjacent APK JSON record exact working-tree inputs and artifact identity.

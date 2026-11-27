@@ -1,0 +1,79 @@
+{
+  "apk": "dist/PMCALutCameraLite-0.1.9-m1.apk",
+  "sha256": "4bfa200868115444012e24e1494480b5194ccddb7d0020d3ac39e388104cdfe4",
+  "bytes": 3314432,
+  "package": "org.paulyang.pmcalutlite",
+  "min_sdk": 10,
+  "dex": "035",
+  "debuggable": false,
+  "camera_tested": false,
+  "real_capture_tested": false,
+  "ui_benchmarked": false,
+  "maps": [
+    {
+      "memory": "ILDCSC_MUSASHI8Gb",
+      "pixels": 24,
+      "revision": 1,
+      "filename": "libILDCSC_MUSASHI8Gb24m_PictureEffectPlus_00_01.so",
+      "asset": "MAP24R1.BIN",
+      "path": "vendor/sony-picture-effect-plus/app/src/main/lib/armeabi/libILDCSC_MUSASHI8Gb24m_PictureEffectPlus_00_01.so",
+      "size": 1860,
+      "sha256": "843b70399744074e9544d69982d8b37964747f9c93f907389c3c7b9efb759ee0"
+    },
+    {
+      "memory": "unknown",
+      "pixels": 16,
+      "revision": 0,
+      "filename": "libunknown16m_PictureEffectPlus_00_00.so",
+      "asset": "MAP6.BIN",
+      "path": "vendor/sony-picture-effect-plus/app/src/main/lib/armeabi/libunknown16m_PictureEffectPlus_00_00.so",
+      "size": 1680,
+      "sha256": "eb71c58665c1441e9d1dac024711bc86ce56705cf300e367e222a4dc5b59ce6b"
+    }
+  ],
+  "lut": "Ilford Delta 400",
+  "baseline": "Capture Test 0.4",
+  "sources": {
+    "package": "org.paulyang.pmcalutlite",
+    "source_commit": "e1829c9ce02f441e4c2c9a49f1ee6d6d0aad375a",
+    "note": "File hashes identify working-tree inputs; commit alone does not include uncommitted sources.",
+    "sources": {
+      "android/capture/CaptureMemoryMap.java": "7b25b616afc9e0e59e9eb5e3b1a499ae4f8d1e189271333ffa521a2c20ce56fd",
+      "android/platform/SonyGraphicsPrecision.java": "674033cde8f6095780595376093371c1d4d172ed3453000ad0aed9e36d90ae02",
+      "capture-test/src/org/paulyang/capturetest/Exit.java": "8d8945468cc5c7350b39e7b6be240d36393638c5f37f21459996c4ec0662e7b7",
+      "capture-test/src/org/paulyang/capturetest/Journal.java": "defc98cd5de99ad421ee9018a02c1e16d3be1da8590fda997785b264b41c261a",
+      "capture-test/src/org/paulyang/capturetest/LogWriter.java": "e363e0764f1314292109a7598741c59a3623bc65994eb691497ff3c3996dbf8c",
+      "config/capture-maps.json": "b5e0039b6ce7fbb336f9be04f16fd2bc320197ffd731873c771fde6720311fee",
+      "native/core.cpp": "3afa72abe8c7146e31ea8a556411b94bbaf8b491e17260ac6f48e2318be9df00",
+      "native/core.hpp": "8c41f97ec5adc248aea2626c2e184ed86c03ac968d58445627d9abf0e1315ce4",
+      "native/device_memory.cpp": "5bac919c36a1ec638d920f1ba2f030d75918c2df770bd93af2593a7061717f40",
+      "native/device_memory_api.hpp": "854e99d044b87064bbabe28cc933ca99e14cabeae4229568710788b36fdbe8a0",
+      "native/device_memory_span.hpp": "2f52e2481a27253dbe4041ab49a91525cf4ce824f950c98f1edd071c573bc76f",
+      "native/lut_cache.cpp": "c6fe32893ee97184f199256d7332f8b9b20881591d7ecbe200899856b2061a6f",
+      "native/uyvy.cpp": "090d9b9c4f4b40e92e63196d48804f8095e2c15e74bfaa89aeba33d5c47eda81",
+      "native/uyvy.hpp": "3869fae213d5e4b509a3c344ed6a8c82cf0aa233d227cef8e440aa876184b41d",
+      "pmca-lut-camera-lite/AndroidManifest.xml": "87204eb71893bd6a4c10dae04f84e9d19e0f9b38200b408025ecb7781fc6df51",
+      "pmca-lut-camera-lite/build.sh": "c09e943369e319106bae66c787deb8d226ed98cee507a39a08c1bf05a4f0636a",
+      "pmca-lut-camera-lite/native/CMakeLists.txt": "e2aac0c6e014a4ce14b63d0ba82011242ff207852e6ff4554773dfe0b92f0be0",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/CameraSession.java": "737003b523b4da7b30a2f2877c6369469655ad334cc162a5bf321e1175f3d237",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/CaptureActivity.java": "72d59a246ec684fabfba382839bca0e05172c8b76db154f93ffe869b2832ba2f",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/CaptureAttempt.java": "307d80e86669bdd150b825328faccb0cad90ab9dc8b028d80103e7e1f5d131e0",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/CaptureStartup.java": "8ff8cd6d3a2bad5f6808a47b6648e47095db15853af3a466edbd9fad1a83b0c0",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/DisplaySession.java": "e7eefa548e4ed9cdfaa060a218cec1b7882fcb3608fa5304b82f0d55265c6999",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/LutCacheFiles.java": "46f841dbf5e9e0e1b476106714c3e0984780bd298f011e5012d55a19e5fc548d",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/LutCapture.java": "f34d2a0b823c5196c569487cf37511b989c88ba213786c484e1562c48cc0f24b",
+      "pmca-lut-camera-lite/src/org/paulyang/pmcalutlite/LutNative.java": "7439521ac7bd4067edd35dbd10d9d1f5de2ee1e4eaca2cc23de8d7a06e7e4c8c",
+      "pmca-lut-camera-lite/tools/package.py": "8cb3eee77b2afdba4fa108a2027de603d141c5d7c4a6625afffde2f503ee8e62"
+    },
+    "capture_test_baseline": {
+      "capture-test/src/org/paulyang/capturetest/Attempt.java": "6809ab4d6748fb2abf86bc2e9c0b65eccfc83f65868910d569833e77211e9df7",
+      "capture-test/src/org/paulyang/capturetest/CaptureTestActivity.java": "fc50c8637ddfb4b062603f727a15ede5810db0b1a6d3eb2b492a1078d7e4502b",
+      "capture-test/src/org/paulyang/capturetest/Exit.java": "8d8945468cc5c7350b39e7b6be240d36393638c5f37f21459996c4ec0662e7b7",
+      "capture-test/src/org/paulyang/capturetest/Journal.java": "defc98cd5de99ad421ee9018a02c1e16d3be1da8590fda997785b264b41c261a",
+      "capture-test/src/org/paulyang/capturetest/LogWriter.java": "e363e0764f1314292109a7598741c59a3623bc65994eb691497ff3c3996dbf8c",
+      "capture-test/src/org/paulyang/capturetest/LutCapture.java": "9c64be6b8b5037082f9d956f6f75b9f3f391e643cd458ae2557492a9f3c51ade",
+      "capture-test/src/org/paulyang/capturetest/LutNative.java": "c4ff8e2a693277ef97449bfeebcb94ec9125799bcd5b2e0a4d378fbf15e47c62"
+    },
+    "transform": "Reused Java package renamed; LogWriter thread name changed. Original GPL native sources compiled with JNI symbol aliases."
+  }
+}
