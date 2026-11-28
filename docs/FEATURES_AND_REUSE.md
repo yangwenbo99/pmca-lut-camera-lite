@@ -10,17 +10,22 @@ Some older README/version wording is stale; graded-only is the current default.
 ## Feature matrix
 
 This matrix describes full target parity, not current feature completion.
-Single-shot capture is demonstrated on 5R/A7 II; review/lifecycle/timing acceptance
+Single-shot capture is demonstrated on 5R/A7 II; repeat recovery and native-bound
+editors/actions are implemented in 0.1.23 but device acceptance is pending. Review/lifecycle/timing acceptance
 remains open. See the [milestone audit](MILESTONES.md#current-audit-and-next-work)
 for current status and [M1_BUILD.md](M1_BUILD.md) for functionality. Milestones
 indicate when each row is fully restored; support remains device-specific.
 
-Current subset: one fixed Ilford LUT, inherited exposure/size/JPEG quality, basic
+Current subset: one fixed Ilford LUT, camera-sourced exposure and inherited size/JPEG quality, basic
 shutter/AF/cancel/exit, graded-only save, SD binary cache/Clear caches, stage text,
-trial static review and bounded logs. There is no LUT selector/importer, repeat
-capture, exposure editor, native-assignment reader, live LUT approximation, gallery,
-save-mode selector or diagnostic-export UI yet. Inherited settings and basic AF
-do not constitute the corresponding controls in the target matrix.
+trial static review and bounded logs. The settings shell offers matched Widget/Canvas
+rows; 0.1.23 adds [native-bound exposure/focus controls, editors and recovery](SHOOTING_CONTROLS.md)
+on top of parameter/native-assignment readbacks and icons. [0.1.24](CONTROLS3.md)
+adds AF/native-grid feedback and control/resume corrections. Battery/quality
+overlays and the highest-supported JPEG policy remain open.
+There is no LUT selector/importer, live LUT approximation, gallery,
+save-mode selector or diagnostic-export UI yet. Power-cycle launch recovery is
+[implemented pending camera verification](POWER_SAVING.md).
 
 | Function | New UI/behaviour | Milestone and acceptance |
 | --- | --- | --- |
@@ -37,7 +42,7 @@ do not constitute the corresponding controls in the target matrix.
 | MF assistance | Native magnifier, actual ratio/position, key/dial navigation, MF/DMF ring trigger and Sony timeout preference | M2/M5: half-press/menu/mode/exit stop correctly; stale callbacks cannot restart it |
 | Other existing native controls | Metering, flash mode/compensation and settings restoration | M2/M5: capability-filtered lists and confirmed values |
 | Viewfinder overlay | Full-area preview, compact telemetry/quality/battery, missing values `--`, DISP, all existing grid choices | M2: unobscured preview, correct frame coordinates and magnified-mode overlay |
-| Session preferences | Remember app exposure/focus/grid choices; restore native settings, handle delayed manual readback and fixed aperture rings | M2/M5: restoration and stale-process recovery; physical switch/dial values remain authoritative |
+| App preferences and session restoration | Persist only app-owned UI/LUT/output/review choices in [APP.CFG](APP_CONFIG.md); obtain exposure/focus and other native settings from the camera. Temporary native-setting restoration snapshots are session-only | M2/M5: native settings never replayed from SD; restoration, delayed readback and physical switch/dial authority verified |
 | Processing presentation | Plain capture/develop/grade/save text, elapsed time and bounded static current-shot thumbnail | M1 status; M4 complete feedback, ≤300×200 thumbnail initially; update on stage/image changes and bounded timer ticks, no decorative animation |
 | Immediate review | Correct orientation/aspect, LUT label, original comparison from small memory image where appropriate, half-press returns | M1 basic image; M4 full behaviour, no previous-shot image leak |
 | Gallery | Ordered photo list, original/LUT toggle when available, info toggle, bounded preload, catalog/index rebuild and absent-file handling | M4: quick navigation, known saved photos represented even with delayed Sony indexing |
@@ -53,7 +58,7 @@ rewrite. This plan restores the original app's implemented functionality.
 Visual parity is deliberately not a goal: flat rows, single-pass text and static
 progress imagery replace decoration while preserving information and actions.
 For each original setting, verify its entry point, choices/default, apply/cancel,
-remembered value and exit restoration; matching the label alone is insufficient.
+app-preference persistence or native readback source, and exit restoration; matching the label alone is insufficient.
 
 ## Reuse map
 

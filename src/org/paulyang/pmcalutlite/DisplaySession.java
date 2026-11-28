@@ -26,7 +26,7 @@ final class DisplaySession {
                 public Object invoke(Object proxy,Method method,Object[] args){
                     if(method.getDeclaringClass()==Object.class)return CameraSession.objectMethod(proxy,method,args);
                     ui.post(new Runnable(){public void run(){if(display!=owner)return;try{read();show();}
-                        catch(Exception e){listener.event("display_read_error",CameraSession.cause(e).toString());}}});return null;
+                        catch(Exception e){listener.aspect(0);listener.event("display_read_error",CameraSession.cause(e).toString());}}});return null;
                 }
             });
             display.getClass().getMethod("setDisplayStatusListener",type).invoke(display,callback);
@@ -35,13 +35,13 @@ final class DisplaySession {
     }
     private void read()throws Exception{
         Class<?> type=display.getClass();Object id=type.getMethod("getActiveDevice").invoke(display);
-        if(id==null||"DEVICE_ID_NONE".equals(id))return;
+        if(id==null||"DEVICE_ID_NONE".equals(id)){listener.aspect(0);return;}
         Object info=type.getMethod("getDeviceInfo",String.class).invoke(display,id);
         int aspect=info.getClass().getField("aspect").getInt(info);
         String[] names={"ASPECT_RATIO_3_2","ASPECT_RATIO_4_3","ASPECT_RATIO_5_3","ASPECT_RATIO_11_9","ASPECT_RATIO_16_9"};
         float[] values={3f/2,4f/3,5f/3,11f/9,16f/9};
         for(int i=0;i<names.length;i++)if(type.getField(names[i]).getInt(null)==aspect){listener.aspect(values[i]);listener.event("display","device="+id+" physical_aspect="+values[i]);return;}
-        listener.event("display_unknown","aspect="+aspect);
+        listener.aspect(0);listener.event("display_unknown","aspect="+aspect);
     }
     void show(){if(display!=null)try{display.getClass().getMethod("controlGraphicsOutputAll",boolean.class).invoke(display,true);}
         catch(Exception e){listener.event("graphics_error",CameraSession.cause(e).toString());}}

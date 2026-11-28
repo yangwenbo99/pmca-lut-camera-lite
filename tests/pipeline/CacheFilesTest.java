@@ -18,7 +18,8 @@ public final class CacheFilesTest {
         File log=new File(Environment.external,"LUTLITE/DIAG/TEST0.TXT");
         File imported=new File(Environment.external,"LUTS/USER.CUB");
         File setting=new File(root,"private/settings");
-        for(File f:new File[]{photo,log,imported,setting})StartupTest.write(f,new byte[]{42});
+        File uiConfig=new File(Environment.external,"LUTLITE/CONFIG/APP.CFG");
+        for(File f:new File[]{photo,log,imported,setting,uiConfig})StartupTest.write(f,new byte[]{42});
         for(String name:new String[]{"ILDEL400.CUB","ILDEL400.BIN","ILDEL400.TMP","nested/OLD.BIN"})
             StartupTest.write(new File(cache,name),new byte[]{1,2,3});
         StartupTest.write(new File(context.cache,"ILDEL400.CUB"),new byte[]{1});
@@ -34,7 +35,7 @@ public final class CacheFilesTest {
         }
         check(done.await(3,TimeUnit.SECONDS));if(error[0]!=null)throw new AssertionError(error[0]);
         check(count[0]==7&&cache.list().length==0&&context.cache.list().length==0);
-        for(File f:new File[]{photo,log,imported,setting})check(f.isFile()&&f.length()==1);
+        for(File f:new File[]{photo,log,imported,setting,uiConfig})check(f.isFile()&&f.length()==1);
         check(LutCacheFiles.clear(context)==0);
         // Replaced top-level cache path must not cause traversal of another directory.
         check(cache.delete());Files.createSymbolicLink(cache.toPath(),photo.getParentFile().toPath());

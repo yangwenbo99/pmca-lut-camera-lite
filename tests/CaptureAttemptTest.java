@@ -24,6 +24,18 @@ public final class CaptureAttemptTest {
         d=new Driver();a=new CaptureAttempt(d);a.ready();a.take();d.failCancel=true;
         a.shutter(0);a.shutter(1);check(a.pending());check(a.raw());a.processed();a.close();check(d.releases==1);
         d=new Driver();a=new CaptureAttempt(d);a.close();a.ready();a.take();check(d.releases==1&&d.takes==0);
-        System.out.println("PASS capture ownership: duplicate inputs, early/late RAW, cancel races, uncertain take/cancel, close");
+        d=new Driver();a=new CaptureAttempt(d);a.ready();
+        for(int shot=1;shot<=20;shot++){
+            a.take();check(a.shot()==shot&&!a.canRearm());
+            try{a.rearm();throw new AssertionError();}catch(IllegalStateException expected){}
+            check(a.raw());a.processed();check(a.canRearm()&&!a.available());a.take();check(d.takes==shot);
+            a.rearm();check(a.available());check(!a.raw());
+        }
+        a.close();check(d.releases==1&&!a.canRearm());
+        d=new Driver();a=new CaptureAttempt(d);a.ready();a.take();d.failCancel=true;check(a.raw());a.processed();check(!a.canRearm());
+        try{a.rearm();throw new AssertionError();}catch(IllegalStateException expected){}a.close();
+        d=new Driver();a=new CaptureAttempt(d);a.ready();a.take();a.cancel();a.shutter(1);
+        check(a.canRearm()&&!a.pending());a.rearm();a.take();check(a.shot()==2&&d.takes==2);a.close();a.shutter(1);
+        System.out.println("PASS capture ownership: repeated explicit rearm, no concurrent/failed-stop rearm, duplicate/late RAW, cancel races, uncertain take/cancel, close");
     }
 }

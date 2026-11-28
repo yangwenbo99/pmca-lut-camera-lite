@@ -13,7 +13,7 @@ public final class LutCaptureTest {
     static void field(Object target,String name,Object value)throws Exception{Field f=target.getClass().getDeclaredField(name);f.setAccessible(true);f.set(target,value);}
     static LutCapture pipeline(CameraSequence sequence,Camera camera)throws Exception{
         LutCapture capture=new LutCapture(new Context(),new LutCapture.Host(){
-            public void event(String name,String detail){}public void stage(String name,String detail){}public void raw(Object raw){}
+            public void event(String name,String detail){}public void stage(String name,String detail){}public void raw(Object raw,int shot){}
         });
         field(capture,"cameraEx",new CameraEx());field(capture,"camera",camera);
         field(capture,"partialParameters",true);
@@ -51,7 +51,7 @@ public final class LutCaptureTest {
         // Modern preparation and restore submit a full snapshot like the original
         // CameraExposureDriver; unmodified keys are present in the submitted object.
         camera=new Camera();camera.actual.set("untouched","keep");camera.actual.set("drive-mode","burst");camera.actual.set("storage-fmt","rawjpeg");
-        capture=new LutCapture(new Context(),new LutCapture.Host(){public void event(String n,String d){}public void stage(String n,String d){}public void raw(Object r){}});
+        capture=new LutCapture(new Context(),new LutCapture.Host(){public void event(String n,String d){}public void stage(String n,String d){}public void raw(Object r,int shot){}});
         capture.configure(new CameraEx(),camera,false);
         check(camera.last.get("isEmptyParameters")==null&&"keep".equals(camera.last.get("untouched"))&&"jpeg".equals(camera.actual.get("storage-fmt")));
         capture.close();check("burst".equals(camera.actual.get("drive-mode"))&&"rawjpeg".equals(camera.last.get("storage-fmt"))&&"keep".equals(camera.last.get("untouched")));

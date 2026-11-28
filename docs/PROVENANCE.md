@@ -21,6 +21,43 @@ into Lite. Reflection calls existing Sony firmware interfaces.
 | Review diagnostics (historical 0.1.10-diag1) | Independently implemented read-only Java bitmap sampling and generated Canvas/Bitmap swatches. Diagnostic source is archived locally and excluded from the 0.1.12 progress commit; historical observations are retained in docs |
 | Simple review trial (0.1.11-review1) | Independently added numeric-ARGB JNI handoff and Java-created bitmap using the existing GPL fused sampler; explicit fitted Canvas view replaces ImageView scaling. Native processing algorithms and camera/display startup remain unchanged; native bridge and tests are extended |
 | Review cleanup (0.1.12-m1) | Retains the functional numeric-ARGB handoff and fitted Canvas view, removes review-only diagnostic controls/probes/timings, and reclaims the colour-bar area. No Sony application code copied |
+| Settings comparison (0.1.13-menu1) | Independently implemented shared placeholder model, fixed widget/Canvas rows, contextual input/release routing and opt-in bounded timings. Sony key values follow the original GPL UiKeys/ControlLayout interface mappings; no Sony application implementation copied |
+| Repeat/readback stage (0.1.14-controls1) | Independently extended repeat-shot ownership, callback generations and rearm; native protocol interpretation/readback formatting adapted from original GPL SonyControlAssignments, CameraInputs and CaptureReadout. Icons are independently drawn Canvas/Drawable geometry, not extracted artwork |
+| Screen geometry (0.1.17-geometry1) | Independently implemented model matching and geometric icon correction. Rear-LCD facts and PMCA compatibility are documented with sources in [SCREEN_GEOMETRY.md](SCREEN_GEOMETRY.md); no Sony application code/artwork copied |
+| Shooting controls (0.1.23-controls2) | Original GPL `ParameterDriver`, `ManualExposure`, `NativeSettings`, `FocusControls`, `ControlLayout`, `SonyControlAssignments`, `SonyCameraFunctions`, `CameraExposureDriver`, `CameraControlDriver`, `CameraInputs`, `FocusMagnifier`, `CameraFocusMagnifier`, `CaptureStoreEvents` copied from the same upstream revision into `android/capture/`; English labels and legacy partial-write adaptation. Build relocates their package. `ManualExposureTest` is reused against relocated classes |
+
+0.1.24 also adapts GPL `FocusFeedback` from the same pinned revision. Native AF
+callback metadata follows the original GPL `FocusNotifications` protocol; Lite's
+`ViewfinderState`, `ViewfinderOverlay` and resume gate are independently implemented.
+Grid API signatures/constants come from public OpenMemories metadata, not Sony
+application implementation/artwork; see [0.1.24 notes](CONTROLS3.md).
+
+0.1.26's Fn grid and HOLD indicator are independently implemented widgets/Canvas
+text. Fn assignments and flexible-spot size method/constant declarations use public
+OpenMemories metadata, linked in [Fn notes](FN_MENU.md). The existing GPL focus
+controller/driver is extended for staged size, point and session restoration.
+
+Lite's `ShootingControls`, `ControlPanel`, `ControlEditorView`, `StoreReceipt` and
+worker/input integration are independently implemented. All reused controls are
+owned by the camera worker rather than the original UI owner. Reused `Memory` and
+`NativeSettings.Pending` serialization helpers are not connected to storage: Lite
+passes empty memory objects and no prior-session native snapshot. The delivered
+source manifest includes every reused control source and its modified-file hash.
+
+Readback references were inspected in the original repository at HEAD
+`e1829c9ce02f441e4c2c9a49f1ee6d6d0aad375a`; file hashes identify its actual local inputs:
+
+| Original `android/capture/` file | SHA-256 |
+| --- | --- |
+| `SonyControlAssignments.java` | `6bf5e0ac049be88b503fccb20dcb0107c3bdcd9bd4e3c727648184423642d042` |
+| `CameraInputs.java` | `d88e62bc6970a2d0effe78a36d4476b6eef6988e2e25023616a5362003c337c5` |
+| `CaptureReadout.java` | `2e90015dafcf2ae88053df93a43e729925d850d3b5e440b0dca0ad2fc0148291` |
+
+Physical labels were cross-checked against OpenMemories-Framework's ScalarInput
+declarations at `f8df3504d8684433a331ee869e64f67cc8be9730`: 532 is AEL, 533 AF/MF,
+632 Preview, 622/623 Custom 1/2. These are protocol declarations, not copied Sony
+application implementations. The older menu candidate's local source snapshot is
+`results/menu1-before-controls.tar.gz`.
 
 Every build includes `assets/SOURCES.json`: source commit **and individual
 working-tree file hashes**, including the Capture Test baseline. The adjacent APK

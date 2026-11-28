@@ -15,11 +15,11 @@ public final class DisplaySessionTest {
     }
     public static void main(String[] args)throws Exception{
         HandlerThread thread=new HandlerThread("lite-ui");thread.start();final Handler ui=new Handler(thread.getLooper());
-        final DisplaySession[] session={null};final int[] aspects={0};
+        final DisplaySession[] session={null};final int[] aspects={0};final float[] lastAspect={0};
         try{
             run(ui,new Runnable(){public void run(){
                 session[0]=new DisplaySession(ui,new DisplaySession.Listener(){
-                    public void aspect(float value){DisplayManager.ui();check(value==4f/3);aspects[0]++;}
+                    public void aspect(float value){DisplayManager.ui();lastAspect[0]=value;aspects[0]++;}
                     public void event(String name,String detail){DisplayManager.ui();}
                 });
                 // A failing vendor graphics API must be irrelevant to the plain
@@ -32,7 +32,7 @@ public final class DisplaySessionTest {
                 DisplayManager.failRead=false;Gpelibrary.failAcquire=false;
                 try{session[0].open(true);session[0].open(true);}catch(Exception e){throw new AssertionError(e);}
             }});
-            final DisplayManager first=DisplayManager.latest;check(DisplayManager.opens==1&&first.shows==1&&aspects[0]==1);
+            final DisplayManager first=DisplayManager.latest;check(DisplayManager.opens==1&&first.shows==1&&aspects[0]==1&&lastAspect[0]==4f/3);
             // Firmware callback from a non-UI thread must marshal all graphics work onto UI.
             first.callback.changed();run(ui,new Runnable(){public void run(){check(aspects[0]==2&&first.shows==2);}});
             run(ui,new Runnable(){public void run(){first.callback.changed();session[0].close();session[0].close();}});
@@ -50,7 +50,16 @@ public final class DisplaySessionTest {
                     session[0].close();DisplayManager.failRead=false;Gpelibrary.failAcquire=false;
                 }});
             }
-            System.out.println("PASS actual display owner: zero Sony graphics calls on plain path, modern UI-thread calls, callback marshalling, graphics restore, stale events, idempotent close, partial setup cleanup");
+            run(ui,new Runnable(){public void run(){try{session[0].open(true);}catch(Exception e){throw new AssertionError(e);}}});
+            for(final int aspect:new int[]{DisplayManager.ASPECT_RATIO_16_9,DisplayManager.ASPECT_RATIO_4_3,999}){
+                run(ui,new Runnable(){public void run(){DisplayManager.reportedAspect=aspect;DisplayManager.latest.callback.changed();}});
+                run(ui,new Runnable(){public void run(){check(lastAspect[0]==(aspect==999?0:aspect==DisplayManager.ASPECT_RATIO_16_9?16f/9:4f/3));}});
+            }
+            run(ui,new Runnable(){public void run(){DisplayManager.device="DEVICE_ID_NONE";DisplayManager.latest.callback.changed();}});
+            run(ui,new Runnable(){public void run(){check(lastAspect[0]==0);DisplayManager.device="DEVICE_ID_FINDER";DisplayManager.reportedAspect=DisplayManager.ASPECT_RATIO_4_3;DisplayManager.latest.callback.changed();}});
+            run(ui,new Runnable(){public void run(){check(lastAspect[0]==4f/3);DisplayManager.failRead=true;DisplayManager.latest.callback.changed();}});
+            run(ui,new Runnable(){public void run(){check(lastAspect[0]==0);session[0].close();DisplayManager.failRead=false;DisplayManager.device="DEVICE_ID_PANEL";}});
+            System.out.println("PASS actual display owner: zero Sony graphics calls on plain path, modern UI-thread calls, output aspect changes/unknown/error reset, callback marshalling, graphics restore, stale events, idempotent close, partial setup cleanup");
         }finally{thread.quit();}
     }
 }

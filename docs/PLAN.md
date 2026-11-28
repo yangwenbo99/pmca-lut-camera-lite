@@ -2,11 +2,15 @@
 
 Status: **M1 single-shot capture demonstrated on 5R/A7 II; lifecycle/timing
 acceptance still open**, with device evidence through 0.1.11-review1 and cleanup
-candidate 0.1.12-m1. The owner accepts no photo review on 5R and confirms the newest
+checkpoint 0.1.12-m1, smoothness reports for both 0.1.13 menu renderers and
+repeat/readback candidate 0.1.14-controls1. The owner accepts no photo review on 5R and confirms the newest
 tested A7 II build still processes in a few seconds. Performance investigation is
 deferred by request. The cleanup removes colour bars and review-only probes.
-M0 comparison is pending; the menu renderer
-remains provisional. See [current milestone audit](MILESTONES.md#current-audit-and-next-work)
+Widgets are the provisional maintainability choice, with Canvas for small icons/
+overlays. Repeat capture and read-only settings/native bindings now await device
+verification before editable controls. See [controls stage](CONTROL_READBACK.md),
+[menu prototype](MENU_PROTOTYPE.md),
+[current milestone audit](MILESTONES.md#current-audit-and-next-work)
 and [M1_BUILD.md](M1_BUILD.md).
 
 ## Goal and feasibility
@@ -91,8 +95,8 @@ additional evidence, not a claim that its existing validation text was updated.
 Use Java 7 / Android API 10 and C++11, with the existing toolchain and release
 package checks. No dependency on modern Android UI libraries is needed.
 
-Target layout (capture/session/build/tests exist; library/gallery/settings classes
-below are still planned):
+Target layout (capture/session/build/tests and a placeholder settings shell exist;
+library/gallery and real settings editors below are still planned):
 
 ```text
 pmca-lut-camera-lite/

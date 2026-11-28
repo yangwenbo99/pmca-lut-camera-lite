@@ -12,11 +12,15 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT
 BUILD = Path(sys.argv[2]).resolve()
-APK = ROOT / 'dist/PMCALutCameraLite-0.1.12-m1.apk'
+APK = ROOT / 'dist/PMCALutCameraLite-0.1.31-liveview2.apk'
 PACKAGE = 'org.paulyang.pmcalutlite'
 REUSED = [ROOT / 'capture-test/src/org/paulyang/capturetest' / (n + '.java')
           for n in ('Exit', 'Journal', 'LogWriter')]
 REUSED += [ROOT / 'android/platform/SonyGraphicsPrecision.java', ROOT / 'android/capture/CaptureMemoryMap.java']
+CONTROLS = ('ParameterDriver', 'ManualExposure', 'NativeSettings', 'FocusControls', 'ControlLayout',
+            'SonyControlAssignments', 'SonyCameraFunctions', 'CameraExposureDriver', 'CameraControlDriver',
+            'CameraInputs', 'FocusMagnifier', 'CameraFocusMagnifier', 'CaptureStoreEvents', 'FocusFeedback')
+REUSED += [ROOT / 'android/capture' / (n + '.java') for n in CONTROLS]
 MAPS = [e for e in json.loads((ROOT / 'config/capture-maps.json').read_text())['maps']
         if e['asset'] in ('MAP6.BIN', 'MAP24R1.BIN')]
 
@@ -61,6 +65,8 @@ def prepare():
     for n in ('JournalTest', 'LogWriterTest'):
         text = (ROOT / 'capture-test/tests' / (n + '.java')).read_text().replace('org.paulyang.capturetest', PACKAGE)
         (generated / (n + '.java')).write_text(text)
+    text = (ROOT / 'tests/ManualExposureTest.java').read_text().replace('io.github.englandlobster.lutcamera', PACKAGE)
+    (generated / 'ManualExposureTest.java').write_text(text)
 
 
 def assets():
@@ -125,7 +131,7 @@ def verify():
             assert 'Advanced_SIMD' not in attrs
     badging = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'badging', str(APK)], text=True)
     assert "name='" + PACKAGE + "'" in badging
-    assert "versionCode='13'" in badging and "versionName='0.1.12-m1'" in badging
+    assert "versionCode='32'" in badging and "versionName='0.1.31-liveview2'" in badging
     assert re.search(r"(?:minSdkVersion|sdkVersion):'10'", badging)
     manifest = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'xmltree', str(APK), '--file', 'AndroidManifest.xml'], text=True)
     assert re.search(r'android:debuggable[^\n]*=false', manifest)

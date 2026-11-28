@@ -1,7 +1,7 @@
 # pmca-lut-camera-lite
 
 The goal is the original LUT Camera's functionality and settings, with a deliberately
-plain, faster UI. The current M1 implementation is a single-shot subset, not full
+plain, faster UI. The current implementation is a limited capture subset, not full
 feature parity. Prioritize readable information, physical-key operation and responsiveness.
 
 **Latest owner result (0.1.11-review1):** no photo review on 5R; A7 II shows photo
@@ -12,12 +12,32 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current build: 0.1.12-m1.** Retains Java-created ARGB thumbnails and fitted Canvas
-drawing, removes the colour bars and review-only diagnostic probes, and restores
-the full review area between the header and buttons. Camera acceptance of this
-cleanup build is pending. See [build and camera checks](docs/M1_BUILD.md),
+**Current build: 0.1.31-liveview2.** Aligns [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
+following [focus-area alias selection and readback](docs/FOCUS2.md),
+following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
+following [quieter Wide AF and native-readback spot positioning](docs/FOCUS1.md)
+after [native-configured Fn slots, flexible-spot position/size,
+focus-hold feedback and the A7 II receipt correction](docs/FN_MENU.md), following [dial-target highlighting, effective Auto ISO
+and the 5R M/ISO correction](docs/CONTROLS4.md), building on [direct rotary ISO, batched adjustments,
+AF/native-grid overlays, mode rollback and resume fixes](docs/CONTROLS3.md) to
+[native-bound shooting controls and repeat recovery](docs/SHOOTING_CONTROLS.md).
+App preferences use `LUTLITE/CONFIG/APP.CFG`; native shooting settings come from the camera.
+Includes documented wide-LCD model recognition,
+icon aspect correction and a Display geometry entry in Settings. Uses a single transparent status line, transparent
+exposure values with compact sizing, and an API/aspect-selected side icon rail.
+Exit app is first in Settings. Includes repeat captures and read-only native
+key/dial assignment inspection, native-assigned actions and setting editors.
+Widgets remain the default; the Canvas
+comparison is available. Fn opens the quick grid; MENU opens Settings, including Clear caches.
+Current-build camera acceptance is pending.
+See [app preferences, text size and SD config](docs/APP_CONFIG.md),
+[screen profiles and icon correction](docs/SCREEN_GEOMETRY.md),
+[capture layout and placement](docs/CAPTURE_LAYOUT.md),
+[repeat capture and controls test](docs/CONTROL_READBACK.md),
+[menu controls and comparison test](docs/MENU_PROTOTYPE.md),
+[build and camera checks](docs/M1_BUILD.md),
 [Review1 results](docs/SIMPLE_REVIEW.md) and the [milestones](docs/MILESTONES.md).
-The working 0.1.9 baseline is committed as `346fff1`.
+The working 0.1.9 baseline is `346fff1`; the clean 0.1.12 checkpoint is `d9dfa67`.
 
 Binary LUTs are cached on SD at `LUTLITE/CACHE/ILDEL400.BIN` and reused when valid.
 **Clear caches** erases Lite's SD and private caches on a background thread.
@@ -29,7 +49,7 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.12-m1.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.31-liveview2.apk` (run from the repository root).
 
 ## Documentation
 

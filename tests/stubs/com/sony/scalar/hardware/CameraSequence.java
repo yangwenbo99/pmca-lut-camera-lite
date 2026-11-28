@@ -3,6 +3,7 @@ import com.sony.scalar.graphics.OptimizedImage;
 public final class CameraSequence {
     public static CameraSequence latest;public static boolean failRegister;
     public CameraEx owner;public int registrations;public Options defaults,mapped;
+    public ShutterSequenceCallback callback;public int unlocks;
     public static CameraSequence open(CameraEx camera){latest=new CameraSequence();latest.owner=camera;return latest;}
     public interface ShutterSequenceCallback {void onShutterSequence(RawData raw);}
     public static class Options {
@@ -12,6 +13,7 @@ public final class CameraSequence {
         public void setOption(String key,boolean value){values.put(key,value);}
     }
     public void setShutterSequenceCallback(ShutterSequenceCallback callback,Options options){
+        this.callback=callback;
         if(owner!=null&&!owner.camera.previewStarted)throw new IllegalStateException("setShutterSequenceCallbackMode failed: no preview");
         registrations++;
         if(registrations==1)defaults=options;else mapped=options;
@@ -35,6 +37,6 @@ public final class CameraSequence {
         if(!release)throw new AssertionError();image.release();
     }
     public void storeImage(RawData raw,boolean release){stores++;rawStores++;if(!release)throw new AssertionError();raw.release();}
-    public void setReleaseLock(boolean locked){if(locked)throw new AssertionError();}
+    public void setReleaseLock(boolean locked){if(locked)throw new AssertionError();unlocks++;}
     public void release(){releases++;}
 }

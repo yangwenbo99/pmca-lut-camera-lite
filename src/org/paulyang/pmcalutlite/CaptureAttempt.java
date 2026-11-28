@@ -1,6 +1,6 @@
 package org.paulyang.pmcalutlite;
 
-/** One RAW shot per M1 session. Owned by the camera looper, never the UI. */
+/** One owned RAW at a time; explicit rearm after processing and native recovery. */
 final class CaptureAttempt {
     interface Driver {
         void take() throws Exception;
@@ -9,16 +9,23 @@ final class CaptureAttempt {
         void event(String name,String detail);
     }
     private final Driver driver;
-    private boolean ready,used,pending,closing,released,cancelSent,exposed,raw;
+    private boolean ready,used,pending,closing,released,cancelSent,exposed,raw,endFailed;
+    private int shot;
     CaptureAttempt(Driver driver){this.driver=driver;}
     void ready(){if(!closing&&!released)ready=true;}
     boolean available(){return ready&&!used&&!closing&&!released;}
     boolean pending(){return pending;}
     boolean processing(){return raw&&pending;}
+    int shot(){return shot;}
+    boolean canRearm(){return used&&!pending&&!endFailed&&!closing&&!released;}
+    void rearm(){
+        if(!canRearm())throw new IllegalStateException("Shot not safe to rearm");
+        used=cancelSent=exposed=raw=false;ready=true;
+    }
     void take()throws Exception{
         if(!available())return;
-        used=true;pending=true;
-        driver.event("capture_request","shot=1 burstableTakePicture");
+        used=true;pending=true;shot++;
+        driver.event("capture_request","shot="+shot+" burstableTakePicture");
         driver.take(); // A throwing RPC can still have reached the service.
         driver.event("capture_return","not a file confirmation");
     }
@@ -32,13 +39,13 @@ final class CaptureAttempt {
         if(!pending||released||exposed||raw)return;
         if(status==0)exposed=true;else pending=false;
         // End the burstable request even after a successful single exposure.
-        try{driver.cancel();}catch(Exception e){driver.event("end_capture_error",e.toString());}
+        try{driver.cancel();}catch(Exception e){endFailed=true;driver.event("end_capture_error",e.toString());}
         if(closing&&!pending)release();
     }
     boolean raw(){
         if(!pending||released||raw)return false;
         raw=true;
-        if(!exposed)try{driver.cancel();}catch(Exception e){driver.event("end_capture_error",e.toString());}
+        if(!exposed)try{driver.cancel();}catch(Exception e){endFailed=true;driver.event("end_capture_error",e.toString());}
         exposed=true;return true;
     }
     void processed(){

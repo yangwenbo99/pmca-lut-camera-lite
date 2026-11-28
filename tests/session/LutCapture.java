@@ -7,11 +7,11 @@ import java.util.concurrent.*;
 /** Deliberately stalled native processing double for the real CameraSession. */
 final class LutCapture {
     static final String NAME="synthetic";
-    interface Host {void event(String name,String detail);void stage(String name,String detail);void raw(Object raw);}
+    interface Host {void event(String name,String detail);void stage(String name,String detail);void raw(Object raw,int shot);}
     static volatile LutCapture latest;static volatile int releases;static CountDownLatch entered,proceed,rawFreed;
-    static boolean emitOnClose,failRegister,failPrepare;
+    static boolean emitOnClose,failRegister,failPrepare,failProcess,failRearm,safeFallback;
     static CountDownLatch prepareEntered,prepareContinue;
-    final Host host;Camera camera;int closes,registrations;
+    final Host host;Camera camera;int closes,registrations,rearms;
     LutCapture(Context c,Host host){this.host=host;latest=this;}
     void preflight(){host.event("test_preflight","");}
     void prepare()throws Exception{
@@ -27,10 +27,15 @@ final class LutCapture {
         host.event("test_register","");
     }
     Bitmap process(Object raw)throws Exception{
+        camera.previewStarted=false;
         host.stage("Developing","fixture");entered.countDown();
         if(!proceed.await(3,TimeUnit.SECONDS))throw new AssertionError("process blocked");
-        release(raw);return Bitmap.createBitmap(30,20,Bitmap.Config.ARGB_8888);
+        release(raw);if(failProcess)throw new IllegalStateException("simulated uncertain store outcome");
+        return Bitmap.createBitmap(30,20,Bitmap.Config.ARGB_8888);
     }
-    void close(){closes++;if(emitOnClose){emitOnClose=false;host.raw(new Object());}}
+    boolean recoverable(){return safeFallback;}
+    String saveResult(){return "Store returned / synthetic";}
+    void rearm(int shot){if(failRearm)throw new IllegalStateException("simulated rearm failure");rearms++;}
+    void close(){closes++;if(emitOnClose){emitOnClose=false;host.raw(new Object(),1);}}
     static void release(Object raw){releases++;if(rawFreed!=null)rawFreed.countDown();}
 }

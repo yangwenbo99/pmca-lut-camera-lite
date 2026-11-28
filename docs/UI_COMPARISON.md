@@ -1,9 +1,15 @@
 # Plain UI comparison and measurement protocol
 
 Status reviewed 2026-11-27: source/API audit complete to the extent described
-below; **controlled device comparison not yet run**. M1's plain widgets and
-review experiments demonstrate usability/compatibility on particular paths, not
-a menu-rendering performance winner. `UI_DECISION.md` is still pending.
+below; **controlled device comparison not yet run**. The
+[0.1.13 menu prototype](MENU_PROTOTYPE.md) provides matched fixed Widget/Canvas
+rows, shared navigation and opt-in bounded timings. It covers the first settings
+comparison; original-renderer, large-library and firmware-runtime comparisons
+remain open. `UI_DECISION.md` is still pending.
+The owner reports both simple candidates look smooth and prioritizes simplicity
+and extensibility. Widgets are recommended for menus/editors, with small Canvas
+Drawables for icons/overlays; 0.1.14 adds those icons and actual readbacks. This
+is a maintainability direction rather than a measured speed ranking.
 This document specifies M0 of the [plan](PLAN.md).
 
 The owner's comparison with Sony's portrait app makes **simpler drawing** the

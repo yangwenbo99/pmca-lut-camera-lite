@@ -18,7 +18,7 @@ final class LutCapture {
     interface Host {
         void event(String name,String detail);
         void stage(String name,String detail);
-        void raw(Object raw);
+        void raw(Object raw,int shot);
     }
     private final Context context;
     private Object cameraEx;
@@ -26,10 +26,13 @@ final class LutCapture {
     private boolean partialParameters;
     private final Host host;
     private final Map<String,String> original=new LinkedHashMap<String,String>();
-    private Object sequence,rawListener;
+    private Object sequence,rawListener,mappedOptions;
     private Class<?> sequenceType,rawType,imageType;
     private long lut;
     private CaptureMemoryMap.Selection map;
+    private CaptureStoreEvents storeEvents;
+    private final StoreReceipt receipt=new StoreReceipt(Environment.getExternalStorageDirectory());
+    private volatile String saveResult="No store attempted";
     LutCapture(Context context,Host host){this.context=context;this.host=host;}
     private static Object call(Object owner,String method)throws Exception{return owner.getClass().getMethod(method).invoke(owner);}
     private void event(String name,String detail){host.event(name,detail);}
@@ -52,6 +55,13 @@ final class LutCapture {
     void configure(Object cameraEx,Camera camera,boolean legacy)throws Exception{
         this.cameraEx=cameraEx;this.camera=camera;partialParameters=legacy;
         prepareSettings();
+        try{
+            storeEvents=new CaptureStoreEvents(cameraEx,new CaptureStoreEvents.Sink(){
+                public void named(int id,String directory,String name){event("store_receipt","id="+id+" dir="+directory+" file="+name);receipt.named(directory,name);}
+                public void failed(Throwable error){receipt.uncertain();event("store_receipt_error",error.toString());}
+            });
+            receipt.supported(storeEvents.hasNamedReceipt());
+        }catch(Exception e){event("store_receipt_unavailable",CameraSession.cause(e).toString());}
     }
     private CaptureMemoryMap.Selection selectMap()throws Exception{
         Class<?> props=Class.forName("com.sony.scalar.sysutil.ScalarProperties");
@@ -99,7 +109,7 @@ final class LutCapture {
         StringBuilder values=new StringBuilder();
         for(String key:new String[]{"scene-mode","drive-mode","storage-fmt","picture-size","jpeg-quality",
             "hdr-mode","auto-hdr-mode","picture-effect","smart-zoom","super-resolution-zoom","precision-zoom",
-            "focus-mode","af-mode","flash-mode","shutter-speed-nume","shutter-speed-deno","silent-shutter","apsc-mode"})
+            "focus-mode","af-mode","focus-area-type","focus-area-type-values","flash-mode","shutter-speed-nume","shutter-speed-deno","silent-shutter","apsc-mode"})
             values.append(key).append('=').append(parameters.get(key)).append(' ');
         event(name,values.toString());
     }
@@ -114,12 +124,7 @@ final class LutCapture {
         sequence=sequenceType.getMethod("open",cameraEx.getClass()).invoke(null,cameraEx);
         event("sequence_open_done","");
         Class<?> cb=Class.forName("com.sony.scalar.hardware.CameraSequence$ShutterSequenceCallback");
-        rawListener=Proxy.newProxyInstance(cb.getClassLoader(),new Class<?>[]{cb},new InvocationHandler(){
-            public Object invoke(Object proxy,Method method,Object[] args){
-                if(method.getDeclaringClass()==Object.class)return CameraSession.objectMethod(proxy,method,args);
-                if("onShutterSequence".equals(method.getName()))host.raw(args[0]);return null;
-            }
-        });
+        rawListener=rawListener(1);
         Class<?> optionsType=Class.forName("com.sony.scalar.hardware.CameraSequence$Options");
         Object defaults=null;
         if(!automaticPreview){
@@ -144,11 +149,30 @@ final class LutCapture {
         event("map_register_begin","path="+map.avPath());
         sequenceType.getMethod("setShutterSequenceCallback",cb,optionsType).invoke(sequence,rawListener,options);
         event("map_register_done","");
+        mappedOptions=options;
         host.stage("Unlocking RAW capture","Configured release lock");
         event("configured_unlock_begin","");
         sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);
         event("configured_unlock_done","");
         event("raw_registered","map_sha256="+map.entry.sha256+" exposure=1 record=1 auto_release_lock=false interim_preview=true");
+    }
+    private Object rawListener(final int shot)throws Exception{
+        Class<?> cb=Class.forName("com.sony.scalar.hardware.CameraSequence$ShutterSequenceCallback");
+        return Proxy.newProxyInstance(cb.getClassLoader(),new Class<?>[]{cb},new InvocationHandler(){
+            public Object invoke(Object proxy,Method method,Object[] args){
+                if(method.getDeclaringClass()==Object.class)return CameraSession.objectMethod(proxy,method,args);
+                if("onShutterSequence".equals(method.getName()))host.raw(args[0],shot);return null;
+            }
+        });
+    }
+    /** Camera worker, only after a successful store/owned-buffer cleanup and preview recovery. */
+    void rearm(int nextShot)throws Exception{
+        Object next=rawListener(nextShot);
+        sequenceType.getMethod("setShutterSequenceCallback",Class.forName("com.sony.scalar.hardware.CameraSequence$ShutterSequenceCallback"),
+            Class.forName("com.sony.scalar.hardware.CameraSequence$Options")).invoke(sequence,next,mappedOptions);
+        rawListener=next;
+        sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);
+        event("raw_rearmed","shot="+nextShot+" lut_cache_retained=true");
     }
     private void write(Map<String,String> values)throws Exception{
         if(values.isEmpty())return;
@@ -162,7 +186,11 @@ final class LutCapture {
             throw new IOException("Readback mismatch "+entry.getKey()+"="+actual.get(entry.getKey()));
     }
     /** Processing worker only. Returned bitmap transfers to the caller; native image goes to Sony. */
+    private volatile boolean recoverable;
+    boolean recoverable(){return recoverable;}
+    String saveResult(){return saveResult;}
     Bitmap process(Object raw)throws Exception{
+        recoverable=false;
         Object filter=null,image=null;Bitmap preview=null;
         boolean rawTransferred=false,imageTransferred=false,storeStarted=false;
         long begin=SystemClock.elapsedRealtime();
@@ -200,6 +228,7 @@ final class LutCapture {
                 host.stage("Saving fallback","Processing failed; see log");
                 if(image!=null){imageTransferred=true;store(image,imageType,"processing_error_fallback");}
                 else{rawTransferred=true;store(raw,rawType,"develop_error_fallback");}
+                recoverable=true;
             }
             throw failure;
         }finally{
@@ -209,14 +238,19 @@ final class LutCapture {
     }
     private void store(Object image,Class<?> type,String role)throws Exception{
         long start=SystemClock.elapsedRealtime();event("store_begin","role="+role+" release_source=true");
-        sequenceType.getMethod("storeImage",type,boolean.class).invoke(sequence,image,true);
+        receipt.begin();saveResult="Store outcome uncertain; inspect native playback";
+        try{sequenceType.getMethod("storeImage",type,boolean.class).invoke(sequence,image,true);}
+        catch(Exception e){receipt.uncertain();throw e;}
         event("store_return","role="+role+" ms="+(SystemClock.elapsedRealtime()-start)+" file_not_independently_verified=true");
+        try{saveResult=receipt.confirm(2000);}catch(Exception e){saveResult="Store returned; file check unavailable: "+e.getMessage();}
+        event("store_confirmation","role="+role+" "+saveResult);
     }
     static void release(Object object){if(object!=null)try{call(object,"release");}catch(Exception e){android.util.Log.e("LutLite","buffer_release",e);}}
     void close(){
+        if(storeEvents!=null)try{storeEvents.close();}catch(Exception e){event("store_listener_close_error",e.toString());}
         if(sequence!=null){
             try{sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);}catch(Exception e){event("unlock_error",e.toString());}
-            release(sequence);sequence=null;rawListener=null;
+            release(sequence);sequence=null;rawListener=null;mappedOptions=null;
         }
         try{write(original);if(!original.isEmpty())event("settings_restored",original.toString());}
         catch(Exception e){event("settings_restore_error",e.toString());}original.clear();

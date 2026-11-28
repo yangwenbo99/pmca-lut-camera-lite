@@ -1,13 +1,33 @@
 # Implementation milestones
 
 Project: **pmca-lut-camera-lite**. Status reviewed **2026-11-27**, with device
-evidence through **0.1.11-review1** and cleanup candidate **0.1.12-m1**.
+evidence through **0.1.11-review1**, cleanup checkpoint **0.1.12-m1** and menu
+comparison **0.1.13-menu1**, repeat/readback **0.1.14-controls1** and
+button-free layout **0.1.15-layout1** and compact transparent overlay candidate
+**0.1.16-layout2**, screen geometry **0.1.17-geometry1** (owner reports it looks fine),
+and central app-preferences candidate **0.1.21-config2** (`APP.CFG`, 8.3 filenames,
+backup-assisted replacement after the owner reported second-save failure in 0.1.20),
+followed by [category menus/text-size picker](SETTINGS_MENU.md) in **0.1.22-menu2** and
+[native-bound shooting controls/recovery](SHOOTING_CONTROLS.md) in **0.1.23-controls2**,
+with [control/AF/grid/resume corrections](CONTROLS3.md) in **0.1.24-controls3** and
+[5R M/ISO correction and readout feedback](CONTROLS4.md) in **0.1.25-controls4**, followed by
+[native-configured Fn, flexible-spot size and HOLD feedback](FN_MENU.md) in **0.1.26-fn**.
+**0.1.27-focus1** addresses [Wide AF clutter and spot-position feedback](FOCUS1.md)
+from the owner's A7 II retest; other A7 II behaviour is reported working.
+**0.1.28-fn2** addresses the 5R's reported [empty Fn grid](FN_FALLBACK.md).
+**0.1.29-focus2** corrects [focus-area alias selection](FOCUS2.md); A7 II native Zone
+being exposed as `multi` remains under investigation.
+**0.1.30-liveview** corrects [overlay alignment to the top-left live-view image](LIVEVIEW_BOUNDS.md)
+after the owner identified bottom/right margins rather than centred letterboxing.
+**0.1.31-liveview2** refines this after further inspection: 3:2 is top-left on both
+bodies; 16:9 is centred on A7 II.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
 in a few seconds on the newest tested version. Colour bars and review-only probes
 are removed for 0.1.12. Performance investigation is deferred by owner request. M0 device
-comparison remains pending; plain Android widgets are provisional, not a measured winner.
+comparison has owner-reported smoothness for both simple renderers. Widgets are
+the maintainability recommendation, not a measured speed winner.
 Goal: reproduce original functions and settings with visibly faster, deliberately
 plain drawing. See [PLAN.md](PLAN.md) for architecture and
 [FEATURES_AND_REUSE.md](FEATURES_AND_REUSE.md) for the parity inventory.
@@ -16,48 +36,53 @@ plain drawing. See [PLAN.md](PLAN.md) for architecture and
 
 | Gate | Deliverable | Current status | Depends on |
 | --- | --- | --- | --- |
-| M0 | Measured plain UI comparison and renderer decision | Source/API audit and provisional UI available; comparative prototype/timings and decision pending | Existing source/API audit |
+| M0 | Measured plain UI comparison and renderer decision | Matched Widget/Canvas settings prototype available; device timings and renderer decision pending | Existing source/API audit |
 | M1 | Independent single-shot LUT app | Foundation and capture achieved; review trial and lifecycle/timing acceptance in progress | M0 selection provisional; owner requested proceeding |
-| M2 | Repeat shooting and complete shooting controls | Not implemented; current attempt intentionally allows one shot per launch | M1 |
+| M2 | Repeat shooting and complete shooting controls | Native-bound controls/recovery plus AF/grid/responsiveness/resume fixes implemented; camera acceptance and remaining battery/quality/display-preference work pending | M1 |
 | M3 | LUT library/import and live approximation | Single-LUT binary cache and Clear caches already implemented; library/import/fitting/live colour not implemented | M2 |
 | M4 | Save modes, gallery and remaining app settings | Basic graded-only save, thumbnail and bounded logs exist; product workflows not implemented | M3 |
 | M5 | Performance/parity acceptance and release artifacts | Development build/signing/provenance checks exist; product acceptance and public release pending | M4 |
 
 ## Current audit and next work
 
-The standalone source checkpoint is `346fff1` (working 0.1.9). The next progress
-checkpoint retains the functional review implementation and milestone audit,
-excluding purely diagnostic code. Build reports identify individual source hashes.
+The standalone source checkpoint is `346fff1` (working 0.1.9). Checkpoint `d9dfa67`
+retains the functional review implementation and milestone audit, excluding the
+review-only diagnostics. Build reports identify individual source hashes.
 The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-`dist/PMCALutCameraLite-0.1.12-m1.apk`; its camera acceptance is pending. Prior
+`dist/PMCALutCameraLite-0.1.31-liveview2.apk`; its camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |
 | --- | --- | --- |
 | Build/repository | Standalone repository, pinned data dependencies, Java7/API10 manifest/DEX035, ARMv5/v7, JNI, signature and alignment checks | Public release/source bundle belongs to M5 |
-| Single-shot capture | Owner reports correctly graded saved photos on both bodies; A7 II 0.1.6 and 5R 0.1.9/DIAG1 logs show shutter → RAW → LUT → store return | Store return is not independent file confirmation; repeat shots belong to M2 |
+| Capture | Owner-confirmed single shots on both bodies; 0.1.14 repeat path is host-tested with rearm and callback generations | Repeat-shot camera acceptance and independent file confirmation remain open |
 | Post-capture review | Review1 owner report: no photo review on 5R; A7 II shows review and colour bars. Owner accepts this compromise | Missing 5R review was unintended; cause unestablished without Review1 logs. Earlier DIAG1 cropping/readback findings remain specific to DIAG1 |
 | Lifecycle | Host ownership/cancel/deferred-release tests pass; normal completed-shot exits log settings restore and release on both bodies | Device exits during open/focus/exposure/processing, suspend/resume, and explicit native-shutter-after-exit confirmation |
 | Cache | SD binary cache hits in both bodies' logs; Clear caches and loaded-LUT lifetime covered by host tests | Multi-LUT scheduling/indexing/fitted caches remain M3; camera clear/rebuild acceptance is not recorded |
-| Controls | Physical shutter, basic AF, Cancel and Exit; camera settings inherited | Inheritance is not the planned exposure/focus/settings UI or native custom-key integration |
+| Controls | Native-bound controls/editors, direct ISO rotary, batched adjustments, focus/face/magnifier, AF feedback and system guidelines | Verify native actions/readbacks and overlay alignment on cameras; finish remaining quality/battery/display-preference work |
 | Performance | Stage timings exist; owner confirms newest tested A7 II build still takes a few seconds | 5R speed investigation deferred by request; no matched comparison or proven cache explanation |
 
 **Recommended order from here:**
 
-1. Accept the reported 5R no-review compromise; verify normal native shooting
+1. Test [native-bound controls and 20-shot recovery](SHOOTING_CONTROLS.md), [category/picker/rotary navigation](SETTINGS_MENU.md), [repeated app-preference saves](APP_CONFIG.md) and [layout](CAPTURE_LAYOUT.md) on
+   5R/A7 II: the owner now requests implementing executable controls after the
+   read-only stage. Verify readbacks/bindings and editor cancellation, then run
+    the 20-shot gate. Test [0.1.24 fixes](CONTROLS3.md), including first launch after
+    power-off. Keep the separate 5R LUT-processing-speed investigation deferred.
+2. Accept the reported 5R no-review compromise; verify normal native shooting
    after exit and remaining lifecycle cases. Investigate the requested playback
    button → native playback handoff; its firmware protocol is still unverified.
    See [Review1 follow-up](SIMPLE_REVIEW.md#requested-native-playback-and-processing-speed).
-2. Make **M2.1 repeat shooting** the next functional increment, before adding the
-   complete settings/library surface. Keep the single-LUT capture as the baseline.
-3. Complete the bounded M0 list/settings renderer comparison before expanding
+3. Complete **M2.1 repeat-shooting acceptance** and native-control/restoration
+   acceptance; finish the remaining M2 battery/quality/display-preference work.
+4. Complete the remaining M0 comparisons before expanding
    those screens. It can be prepared independently of the review experiment;
    successful colour bars do not constitute the widget/Canvas/firmware benchmark.
-4. Continue M2 controls, then M3 library/live approximation and M4 workflows.
-5. Revisit processing speed later, as requested. Available 5R LUT timings are
+5. Continue M2 controls, then M3 library/live approximation and M4 workflows.
+6. Revisit processing speed later, as requested. Available 5R LUT timings are
    **21.650 s** (0.1.9) and **31.468 s** (DIAG1), with store calls **538 / 532 ms**.
    These are different shots, not a controlled comparison. Future matched timing
    and cache-fallback measurements should establish the cause before tuning.
@@ -79,9 +104,11 @@ as distinct evidence. No checkbox is complete merely because code was written.
 - [ ] **M0.1 — baseline.** Measure original draw/layout, allocations, input delay
   and camera-call timing. Record the owner's portrait-app comparison as a visual
   reference, without copying its code or assuming the cause is already proven.
-- [ ] **M0.2 — simplify drawing.** Prototype fixed rows, flat opaque backgrounds,
+- [x] **M0.2 — simplify drawing.** Prototype fixed rows, flat opaque backgrounds,
   a rectangular selection highlight, single-pass text and changed-region redraws.
   Remove decorative animation; keep the same useful content and actions.
+  Implemented for the shared placeholder settings menu in 0.1.13; real-device
+  acceptance and the original-renderer comparison remain M0.3 work.
 - [ ] **M0.3 — compare implementations.** Compare minimal Canvas and shallow
   Android widgets against the original renderer under the same workload. Finish
   the bounded firmware API feasibility check; benchmark usable firmware features
@@ -90,9 +117,9 @@ as distinct evidence. No checkbox is complete merely because code was written.
   document the plain layout rules. Measure backend scheduling changes separately.
 
 Current evidence: [UI_COMPARISON.md](UI_COMPARISON.md) contains the source/API
-audit and experiment proposal. M1 provides plain buttons/status text and image
-experiments, but not the matched list/settings prototype. `UI_DECISION.md` has
-not been created and no renderer performance winner has been measured.
+audit and wider experiment proposal. [MENU_PROTOTYPE.md](MENU_PROTOTYPE.md)
+describes the fixed-row Widget/Canvas prototype and opt-in measurements.
+`UI_DECISION.md` has not been created; no renderer performance winner is measured.
 
 **Completion gate:** physical-key/touch navigation and display geometry work on
 NEX-5R. Target p95 selection response ≤100 ms idle, ≤150 ms under load, draw/layout
@@ -226,19 +253,57 @@ of the working full-resolution capture/LUT path.
 - [ ] **M2.1 — repeat captures.** Complete/release each shot and rearm explicitly;
   distinguish exposure, processing, store return, confirmation and recovery.
   Prove 20 consecutive graded shots in one session before layering more controls.
+  0.1.14 implements successful-shot rearm with retained LUT cache, callback tags,
+  modern preview acknowledgement and busy-input gating. Host tests cover sequential
+  shots and failure refusal; camera acceptance and the full recovery/file-confirmation
+  workflows remained open at that stage. 0.1.23 adds acknowledged pre-exposure
+  cancellation recovery, safe processing-fallback recovery, modern stop/start preview,
+  20-shot host loops and bounded named-receipt JPEG boundary checks. Uncertain
+  ownership/store outcomes and failed rearm still require Exit/reopen. Actual 20-shot
+  file/grading confirmation on both bodies remains open; unsupported receipt APIs
+  are reported as unconfirmed rather than treated as file evidence.
 - [ ] **M2.2 — exposure.** Implement P/A/S/M, aperture, shutter, EV, ISO and WB;
   support button-only editors and software modes on dial-less bodies. Preserve
   preview/confirm/cancel ordering and show requested versus confirmed values.
+  Implemented in 0.1.23: native-step/button-only editors, software modes on detected
+  dial-less bodies, ISO/direct WB presets, marked EV priority, readback and cancel
+  restoration. Inherited custom WB remains usable; Kelvin/custom-WB creation is
+  not added. 0.1.24 adds direct rotary ISO, batching and dial-capability notification
+  gating. Device acceptance, including delayed readback/fixed rings, remains open.
 - [ ] **M2.3 — native assignments.** Honour logical/custom keys, wheel assignments,
   Tv/Av swap, marked EV dial, program shift and press-time hold/toggle bindings.
   Verify releases arriving during capture are eventually applied correctly.
+  Implemented in 0.1.23: original logical/custom resolver executes supported
+  functions, dial swap/EV priority, program shift/shared Tv/Av, lever selection,
+  hold/toggle controls and press-time release routing before menu handling. Deferred
+  releases during RAW are host-tested. Unsupported/unassigned/API-unavailable cases
+  stay distinct. Native binding execution still needs device verification.
 - [ ] **M2.4 — focus and other settings.** Restore focus mode/area/point, face
   priority, AF feedback, MF/DMF magnifier/ring assistance, metering and flash.
+  0.1.23 implements capability-driven editors, staged/verified AF points, face
+  priority without native face-box overlays, native magnifier/ring assistance,
+  metering/flash and session restoration. 0.1.24 implements native AF-area/result
+  graphics; hardware point framing and native APIs still need testing.
 - [ ] **M2.5 — overlay and memory.** Add DISP, all grid choices, compact readouts,
-  quality/battery and session preferences. Restore native settings on exit,
+  quality/battery and app-owned preferences in [APP.CFG](APP_CONFIG.md). Exposure,
+  focus and other native settings must come from the camera, never SD config.
+  Restore temporary native overrides from session-only snapshots on exit,
   including delayed manual exposure readback and fixed-ring handling.
   Highest-supported JPEG selection/fallback is also outstanding: current M1
   deliberately inherits JPEG quality and size from the camera.
+  A compact read-only mode/shutter/aperture/ISO/WB/EV/focus display and original
+  camera icons are implemented in 0.1.14. 0.1.23 adds session DISP and session-only
+  exposure/focus/hold restoration using the original delayed-readback/fixed-ring
+  logic. 0.1.24 follows all four native grid settings. Still missing: battery/quality readouts, app display
+  preference persistence and highest-supported JPEG size/quality/fallback policy.
+
+**Why M2 remains open:** substantial control/repeat implementation is now present,
+but host tests are not the 20-shot/10-exit camera acceptance gate. The remaining
+implementation is chiefly M2.5 battery/quality/display-preference work, plus
+body-specific unsupported functions and legacy file-confirmation coverage. The
+owner's first-launch power-cycle report is addressed by the 0.1.24 paused-session
+relaunch gate; hardware validation and possible firmware-readiness causes remain
+open. See [power-cycle notes](POWER_SAVING.md).
 
 **Completion gate:** 20-shot test plus 10 enter/exit cycles pass; native shooting
 works afterward. Exercise rapid dial reversals, menu cancellation, mode changes,

@@ -7,8 +7,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
-import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
@@ -17,44 +15,82 @@ import java.io.File;
 /** M1: plain widgets; no camera/file work, preview animation or idle redraws. */
 public final class CaptureActivity extends Activity implements SurfaceHolder.Callback {
     private final Handler ui=new Handler();
+    private final java.util.concurrent.ExecutorService configWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private File configFile;
+    private int textPercent=AppConfig.DEFAULT;
+    private boolean configLoaded,savingConfig,configSaveFailed;
     private CameraSession session;
     private DisplaySession display;
     private LogWriter logs;
     private Journal journal;
     private SurfaceView surface;
-    private TextView title,detail,timer;
+    private FrameLayout root;
+    private SettingsView settings;
+    private ControlEditorView editor;
+    private int controlGeneration;
+    private int unhandledKeyLogs;
+    private boolean controlActive,controlReturnMenu,overlaysVisible=true;
+    private CameraReadoutView readout;
+    private CameraIconRail iconRail;
+    private ViewfinderOverlay viewfinder;
+    private CameraSettings cameraSettings;
+    private final MenuKeys menuKeys=new MenuKeys();
+    private TextView title;
     private ReviewView review;
-    private Button capture,clearCaches;
+    private boolean captureReady;
+    private boolean legacyLayout;
+    private float physicalAspect;
+    private float iconPixelAspect=1;
+    private float previewAspect;
+    private String cameraModel,geometryInfo="Waiting for display";
     private Bitmap image;
     private String stage="Starting",sessionId;
+    private String stageDetail="";
     private String displayError;
     private long stageAt=SystemClock.elapsedRealtime();
     private boolean active,surfaceReady,opening,closing,destroyed,exitRequested,exiting,stageWaitLogged;
     private boolean preparing,cameraSetupReady,displayReady,finishWhenClosed,clearingCaches;
+    private final ResumeRecovery resumeRecovery=new ResumeRecovery();
 
     @Override public void onCreate(Bundle saved){super.onCreate(saved);
         sessionId=java.util.UUID.randomUUID().toString();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         journal=new Journal(new File(Environment.getExternalStorageDirectory(),"LUTLITE/DIAG"));logs=new LogWriter(journal);
-        FrameLayout root=new FrameLayout(this);surface=new SurfaceView(this);
+        configFile=new File(Environment.getExternalStorageDirectory(),AppConfig.PATH);
+        root=new FrameLayout(this);surface=new SurfaceView(this);
         surface.getHolder().setType(SurfaceHolder.SURFACE_TYPE_PUSH_BUFFERS);surface.getHolder().addCallback(this);
         root.addView(surface,new FrameLayout.LayoutParams(-1,-1));
+        viewfinder=new ViewfinderOverlay(this);root.addView(viewfinder,new FrameLayout.LayoutParams(-1,-1));
+        title=text(18);int headerHeight=(int)Math.ceil(title.getPaint().descent()-title.getPaint().ascent())+4;
         review=new ReviewView();review.setBackgroundColor(Color.BLACK);review.setVisibility(View.INVISIBLE);
-        FrameLayout.LayoutParams picture=new FrameLayout.LayoutParams(-1,-1);picture.topMargin=76;picture.bottomMargin=52;root.addView(review,picture);
-        LinearLayout header=new LinearLayout(this);header.setOrientation(LinearLayout.VERTICAL);header.setBackgroundColor(Color.BLACK);
-        title=text(18);detail=text(14);timer=text(13);header.addView(title);header.addView(detail);header.addView(timer);
-        root.addView(header,new FrameLayout.LayoutParams(-1,76,Gravity.TOP));
-        LinearLayout buttons=new LinearLayout(this);buttons.setBackgroundColor(Color.BLACK);
-        capture=button(buttons,"Capture",new Runnable(){public void run(){if(!closing)session.take();}});
-        button(buttons,"AF",new Runnable(){public void run(){if(!closing)session.focus(true);}});
-        button(buttons,"Cancel",new Runnable(){public void run(){session.cancel();}});
-        clearCaches=button(buttons,"Clear caches",new Runnable(){public void run(){clearCaches();}});clearCaches.setTextSize(14);clearCaches.setEnabled(false);
-        button(buttons,"Exit",new Runnable(){public void run(){exit();}});
-        root.addView(buttons,new FrameLayout.LayoutParams(-1,52,Gravity.BOTTOM));setContentView(root);capture.setEnabled(false);
+        FrameLayout.LayoutParams picture=new FrameLayout.LayoutParams(-1,-1);picture.topMargin=headerHeight;picture.bottomMargin=32;root.addView(review,picture);
+        readout=new CameraReadoutView(this);root.addView(readout,new FrameLayout.LayoutParams(-1,32,Gravity.BOTTOM));
+        iconRail=new CameraIconRail(this);FrameLayout.LayoutParams rail=new FrameLayout.LayoutParams(48,168,Gravity.LEFT|Gravity.TOP);
+        rail.topMargin=headerHeight+8;root.addView(iconRail,rail);
+        root.addView(title,new FrameLayout.LayoutParams(-1,headerHeight,Gravity.TOP));layoutRail();
+        setContentView(root);
         session=new CameraSession(this,new CameraSession.Listener(){
             public void event(String name,String value){record(name,value);}
+            public void adjustment(final String key){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing)readout.adjustment(key);}});}
+            public void viewfinder(final ViewfinderState value){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing){viewfinder.snapshot(value);previewAspect=value.aspect;if(editor!=null)editor.geometry(previewAspect,iconPixelAspect);}}});}
+            public void focusHold(final boolean held){ui.post(new Runnable(){public void run(){if(!destroyed)iconRail.focusHold(held);}});}
+            public void model(final String value){ui.post(new Runnable(){public void run(){
+                if(destroyed||closing)return;cameraModel=value;layoutRail();
+            }});}
+            public void settings(final CameraSettings value){ui.post(new Runnable(){public void run(){
+                if(destroyed||closing)return;
+                cameraSettings=value;readout.snapshot(value);iconRail.snapshot(value);if(settings!=null)settings.snapshot(value);
+            }});}
+            public void panel(final ControlPanel value){ui.post(new Runnable(){public void run(){showControlPanel(value);}});}
+            public void controlHint(final String text){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing)Toast.makeText(CaptureActivity.this,text,Toast.LENGTH_LONG).show();}});}
+            public void controlsMenu(){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing)openMenu();}});}
+            public void displayToggle(){ui.post(new Runnable(){public void run(){
+                if(destroyed||closing)return;overlaysVisible=!overlaysVisible;int visibility=overlaysVisible?View.VISIBLE:View.INVISIBLE;
+                title.setVisibility(visibility);readout.setVisibility(visibility);iconRail.setVisibility(visibility);overlayVisibility();
+            }});}
             public void display(final boolean sonyGraphics,final Runnable ready){ui.post(new Runnable(){public void run(){
                 if(destroyed||!active||closing)return;
+                legacyLayout=!sonyGraphics;layoutRail();
                 try{display.open(sonyGraphics);displayReady=true;ready.run();}
                 catch(Exception e){displayError="Display setup failed. MENU exits; see log.";record("display_setup_error",CameraSession.cause(e).toString());close();show("Error",displayError,false);}
             }});}
@@ -63,14 +99,15 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             }});}
             public void image(final Bitmap bitmap){ui.post(new Runnable(){public void run(){
                 if(destroyed||!active||closing){bitmap.recycle();return;}
-                clearImage();image=bitmap;review.setImageBitmap(bitmap);review.setVisibility(View.VISIBLE);
+                clearImage();image=bitmap;review.setImageBitmap(bitmap);review.setVisibility(View.VISIBLE);overlayVisibility();
             }});}
-            public void prepared(){ui.post(new Runnable(){public void run(){if(destroyed||closing)return;cameraSetupReady=true;clearCaches.setEnabled(true);openIfReady();}});}
+            public void prepared(){ui.post(new Runnable(){public void run(){if(destroyed||closing)return;cameraSetupReady=true;menuCacheState();openIfReady();}});}
             public void graphics(){ui.post(new Runnable(){public void run(){if(active&&!destroyed&&displayReady)display.show();}});}
             public void closed(){ui.post(new Runnable(){public void run(){
                 displayReady=false;display.close();
                 if(destroyed){logs.shutdown();return;}
-                clearCaches.setEnabled(!clearingCaches);
+                menuCacheState();
+                if(restartAfterPause())return;
                 if(active&&finishWhenClosed&&!exitRequested){finish();return;}
                 if(displayError!=null)show("Error",displayError,false);
                 else show("Camera closed","MENU exits. Reopen the app for another shot.",false);
@@ -78,42 +115,100 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             }});}
         });
         display=new DisplaySession(ui,new DisplaySession.Listener(){
-            public void aspect(float value){review.aspect(value);}
+            public void aspect(float value){physicalAspect=value;review.aspect(value);layoutRail();}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME,false);record("session","version=0.1.12-m1 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version=0.1.31-liveview2 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        loadConfig();
     }
-    private TextView text(int size){TextView view=new TextView(this);view.setTextColor(Color.WHITE);view.setTextSize(size);view.setSingleLine(true);view.setPadding(8,0,8,0);return view;}
-    private Button button(LinearLayout row,String label,final Runnable action){
-        Button b=new Button(this);b.setText(label);b.setTextSize(16);b.setTextColor(Color.WHITE);b.setPadding(2,0,2,0);
-        StateListDrawable background=new StateListDrawable();
-        background.addState(new int[]{android.R.attr.state_pressed},new ColorDrawable(0xff555555));
-        background.addState(new int[]{android.R.attr.state_focused},new ColorDrawable(0xff444444));
-        background.addState(new int[0],new ColorDrawable(0xff111111));b.setBackgroundDrawable(background);
-        b.setOnClickListener(new View.OnClickListener(){public void onClick(View v){action.run();}});
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,1);p.setMargins(2,2,2,2);row.addView(b,p);return b;
+    private TextView text(int size){
+        TextView view=new TextView(this);view.setTextColor(Color.WHITE);view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);
+        view.setSingleLine(true);view.setEllipsize(android.text.TextUtils.TruncateAt.END);view.setIncludeFontPadding(false);
+        view.setGravity(Gravity.CENTER_VERTICAL);view.setPadding(8,2,8,2);view.setShadowLayer(2,0,0,Color.BLACK);return view;
+    }
+    private void layoutRail(){
+        int size=AppConfig.pixels(18,textPercent);
+        if(title.getTextSize()!=size)title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);
+        int headerHeight=(int)Math.ceil(title.getPaint().descent()-title.getPaint().ascent())+4;
+        FrameLayout.LayoutParams header=(FrameLayout.LayoutParams)title.getLayoutParams();
+        if(header.height!=headerHeight){header.height=headerHeight;title.setLayoutParams(header);}
+        FrameLayout.LayoutParams rail=(FrameLayout.LayoutParams)iconRail.getLayoutParams();
+        boolean wide=ReadoutLayout.right(legacyLayout,physicalAspect,root.getWidth(),root.getHeight());
+        int gravity=(wide?Gravity.RIGHT:Gravity.LEFT)|Gravity.TOP;
+        if(rail.gravity!=gravity||rail.topMargin!=headerHeight+8){rail.gravity=gravity;rail.topMargin=headerHeight+8;iconRail.setLayoutParams(rail);}
+        int height=readout.layoutHeight(wide,textPercent);
+        FrameLayout.LayoutParams bottom=(FrameLayout.LayoutParams)readout.getLayoutParams();
+        if(bottom.height!=height){bottom.height=height;readout.setLayoutParams(bottom);}
+        FrameLayout.LayoutParams picture=(FrameLayout.LayoutParams)review.getLayoutParams();
+        if(picture.bottomMargin!=height||picture.topMargin!=headerHeight){picture.bottomMargin=height;picture.topMargin=headerHeight;review.setLayoutParams(picture);}
+        Display screen=getWindowManager().getDefaultDisplay();
+        iconPixelAspect=ScreenGeometry.pixelAspect(ScreenGeometry.aspect(cameraModel,legacyLayout,physicalAspect),screen.getWidth(),screen.getHeight());
+        iconRail.pixelAspect(iconPixelAspect);
+        viewfinder.pixelAspect(iconPixelAspect);
+        if(editor!=null)editor.geometry(previewAspect,iconPixelAspect);
+        String info=ScreenGeometry.describe(cameraModel,legacyLayout,physicalAspect,screen.getWidth(),screen.getHeight());
+        if(!info.equals(geometryInfo)){
+            geometryInfo=info;record("screen_geometry",info);
+            if(settings!=null)settings.geometry(iconPixelAspect,info);
+        }
+    }
+    private void loadConfig(){configWorker.execute(new Runnable(){public void run(){
+        int percent=AppConfig.DEFAULT;String failure=null;
+        try{percent=AppConfig.load(configFile);}catch(Exception e){failure=e.toString();}
+        final int loaded=percent;final String error=failure;
+        ui.post(new Runnable(){public void run(){
+            if(destroyed||closing)return;configLoaded=true;textPercent=loaded;layoutRail();configMenuState();
+            record("ui_config_load",error==null?"text_scale_percent="+loaded:error);
+            if(error!=null)Toast.makeText(CaptureActivity.this,"Could not read SD config; using default text size.",Toast.LENGTH_LONG).show();
+        }});
+    }});}
+    private void configMenuState(){
+        if(settings!=null)settings.textSize(textPercent,configLoaded,savingConfig,configSaveFailed);
+    }
+    private void changeTextSize(int selectedPercent){
+        if(!configLoaded||savingConfig||closing||!AppConfig.valid(selectedPercent))return;
+        textPercent=selectedPercent;
+        final int percent=textPercent;savingConfig=true;configSaveFailed=false;layoutRail();configMenuState();
+        configWorker.execute(new Runnable(){public void run(){
+            String failure=null;try{AppConfig.save(configFile,percent);}catch(Exception e){failure=e.toString();}
+            final String error=failure;
+            ui.post(new Runnable(){public void run(){
+                if(destroyed)return;savingConfig=false;configSaveFailed=error!=null;configMenuState();
+                record("ui_config_save",error==null?"text_scale_percent="+percent:error);
+                if(error!=null)Toast.makeText(CaptureActivity.this,"SD save failed. Select the text size again to retry.",Toast.LENGTH_LONG).show();
+            }});
+        }});
     }
     private void show(String name,String value,boolean ready){
+        if("Capturing".equals(name))showViewfinder();
         if(!stage.equals(name)){stage=name;stageAt=SystemClock.elapsedRealtime();stageWaitLogged=false;}
-        title.setText((closing?"Closing / ":"")+name);detail.setText(value);capture.setEnabled(ready&&!closing);
+        stageDetail=value;captureReady=ready&&!closing;
+        if(settings!=null)settings.stage(name);
+        readout.idle(ready&&!closing);
+        iconRail.idle(ready&&!closing);
         ui.removeCallbacks(tick);tick.run();
     }
     private boolean timed(){return !stage.equals("Ready")&&!stage.equals("Complete")&&!stage.equals("Camera closed")&&!stage.equals("Error")&&!stage.equals("Processing failed")&&!stage.equals("Capture ended");}
+    private void updateStatus(){
+        String error=journal.error();
+        String value=exiting?"Returning to native camera":(closing?"Closing / ":"")+stage+
+            (timed()?" / "+((SystemClock.elapsedRealtime()-stageAt)/1000)+" s":"")+" / "+(error.length()>0?"Log error: "+error:stageDetail);
+        if(!value.contentEquals(title.getText()))title.setText(value);
+    }
     private final Runnable tick=new Runnable(){public void run(){
         if(destroyed)return;
-        String error=journal.error();
         if(timed()&&!stageWaitLogged&&SystemClock.elapsedRealtime()-stageAt>=10000){
             stageWaitLogged=true;record("ui_stage_wait","stage="+stage+" elapsed_ms="+(SystemClock.elapsedRealtime()-stageAt)+" active="+active+" closing="+closing);
         }
-        timer.setText(error.length()>0?"Log error: "+error:(timed()?((SystemClock.elapsedRealtime()-stageAt)/1000)+" s / ":"")+"LUTLITE/DIAG/TEST0.TXT");
+        updateStatus();
         if(active&&timed())ui.postDelayed(this,1000);
     }};
     private void record(String name,String value){String line=SystemClock.elapsedRealtime()+" session="+sessionId+" "+name+" "+value;android.util.Log.i("LutLite",line);logs.write(line);}
     private void openIfReady(){if(active&&cameraSetupReady&&surfaceReady&&!opening&&!closing){opening=true;session.open(surface.getHolder());}}
-    private void close(){if(closing)return;closing=true;capture.setEnabled(false);title.setText("Closing / waiting for camera");session.close();}
+    private void close(){if(closing)return;closeMenu();closing=true;captureReady=false;stageDetail="Waiting for camera";updateStatus();session.close();}
     private void exit(){exitRequested=true;record("exit_request",stage);close();if(session.released())nativeExit();}
     private void nativeExit(){
-        if(exiting||destroyed||!active)return;exiting=true;title.setText("Returning to native camera");record("native_exit_requested","");
+        if(exiting||destroyed||!active)return;exiting=true;updateStatus();record("native_exit_requested","");
         logs.flush(new Runnable(){public void run(){ui.post(new Runnable(){public void run(){
             if(destroyed||!active){exiting=false;return;}
             Exit.run(CaptureActivity.this,ui,new Exit.Report(){
@@ -123,20 +218,77 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         }});}});
     }
     private void clearImage(){review.setImageBitmap(null);if(image!=null){image.recycle();image=null;}}
+    private void showViewfinder(){clearImage();review.setVisibility(View.INVISIBLE);overlayVisibility();}
+    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!controlActive?View.VISIBLE:View.INVISIBLE);}
+    private boolean menuOpen(){return settings!=null&&settings.getVisibility()==View.VISIBLE;}
+    private void openControl(String key){
+        controlReturnMenu=menuOpen()&&!"magnifier".equals(key);controlActive=true;controlGeneration++;
+        if(settings!=null)settings.setVisibility(View.INVISIBLE);ensureEditor();editor.pending();editor.setVisibility(View.VISIBLE);
+        showViewfinder();session.editControl(key,controlGeneration);
+    }
+    private void ensureEditor(){if(editor==null){
+        editor=new ControlEditorView(this,new ControlEditorView.Host(){public void action(int action,int count,int selection){
+            session.editorAction(controlGeneration,action,count,selection);
+        }});editor.geometry(previewAspect,iconPixelAspect);root.addView(editor,new FrameLayout.LayoutParams(-1,-1));
+    }}
+    private void showControlPanel(ControlPanel value){
+        // Every generation change already queues dismissal. Do not retry a failed
+        // rollback from a stale result: that would create an unbounded UI/worker loop.
+        if(destroyed||closing||!active||value.token!=controlGeneration)return;
+        if(value.kind==ControlPanel.CLOSED){
+            if(editor!=null)editor.setVisibility(View.GONE);controlActive=false;controlGeneration++;
+            if(controlReturnMenu&&settings!=null)settings.resumeMenu();controlReturnMenu=false;
+            session.menuState(menuOpen());
+            overlayVisibility();
+            if(value.message!=null&&value.message.length()>0)Toast.makeText(this,value.message,Toast.LENGTH_SHORT).show();return;
+        }
+        if(!controlActive){controlReturnMenu=menuOpen();controlActive=true;}
+        if(settings!=null)settings.setVisibility(View.INVISIBLE);showViewfinder();ensureEditor();editor.show(value);editor.setVisibility(View.VISIBLE);
+    }
+    private int menuTraceRemaining;
+    private void openMenu(){
+        if(closing||!active)return;
+        session.menuState(true);
+        session.dismissEditor(controlGeneration++);controlActive=false;controlReturnMenu=false;if(editor!=null)editor.setVisibility(View.GONE);
+        menuTraceRemaining=48;
+        if(settings==null){
+            settings=new SettingsView(this,new SettingsView.Host(){
+                public void closeMenu(){CaptureActivity.this.closeMenu();}
+                public void clearCaches(){CaptureActivity.this.clearCaches();}
+                public void exit(){CaptureActivity.this.exit();}
+                public void refreshSettings(){session.inspectControl(-1);}
+                public void changeTextSize(int percent){CaptureActivity.this.changeTextSize(percent);}
+                public void editControl(String key){CaptureActivity.this.openControl(key);}
+                public void cancelCapture(){session.cancel();}
+                public void event(String name,String value){record(name,value);}
+            });
+            root.addView(settings,new FrameLayout.LayoutParams(-1,-1));
+        }
+        session.focus(false);session.inspectControl(-1);menuCacheState();settings.geometry(iconPixelAspect,geometryInfo);
+        configMenuState();settings.snapshot(cameraSettings);settings.stage(stage);settings.showMenu();overlayVisibility();
+    }
+    private void closeMenu(){
+        session.menuState(false);
+        session.dismissEditor(controlGeneration++);controlActive=false;controlReturnMenu=false;
+        if(editor!=null)editor.setVisibility(View.GONE);if(settings!=null)settings.hideMenu();
+        overlayVisibility();
+    }
+    private void menuCacheState(){if(settings!=null)settings.cacheState(cameraSetupReady||session.released(),clearingCaches);}
     private void clearCaches(){
-        if(clearingCaches)return;clearingCaches=true;
-        clearCaches.setEnabled(false);record("cache_clear_requested","");
+        if(clearingCaches||(!cameraSetupReady&&!session.released()))return;clearingCaches=true;
+        menuCacheState();record("cache_clear_requested","");
         new Thread(new Runnable(){public void run(){
             String result;
             try{int count=LutCacheFiles.clear(CaptureActivity.this);result="Caches cleared ("+count+"). Rebuilt on next launch.";record("cache_clear_done","entries="+count);}
             catch(Exception e){result="Could not clear all caches: "+e.getMessage();record("cache_clear_error",e.toString());}
             final String message=result;
-            ui.post(new Runnable(){public void run(){clearingCaches=false;if(destroyed)return;clearCaches.setEnabled(true);Toast.makeText(CaptureActivity.this,message,Toast.LENGTH_LONG).show();}});
+            ui.post(new Runnable(){public void run(){clearingCaches=false;if(destroyed)return;menuCacheState();Toast.makeText(CaptureActivity.this,message,Toast.LENGTH_LONG).show();}});
         }},"lite-cache-clear").start();
     }
     @Override protected void onResume(){super.onResume();active=true;record("resume","");
         if(closing){
             finishWhenClosed=true;
+            if(restartAfterPause())return;
             if(session.released()){if(exitRequested)nativeExit();else finish();}
             else show("Closing","Waiting for the previous camera call to return",false);
             return;
@@ -148,29 +300,57 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         if(!preparing){preparing=true;session.prepare();}
         openIfReady();ui.removeCallbacks(tick);tick.run();if(exitRequested&&session.released())nativeExit();
     }
-    @Override protected void onPause(){active=false;record("pause",stage);ui.removeCallbacks(tick);close();displayReady=false;display.close();super.onPause();}
+    private boolean restartAfterPause(){
+        if(!resumeRecovery.take(active,session.released(),exitRequested,destroyed))return false;
+        record("resume_relaunch","previous camera session released");
+        startActivity(new Intent(this,CaptureActivity.class));finish();return true;
+    }
+    @Override protected void onPause(){resumeRecovery.paused(closing);active=false;record("pause",stage);ui.removeCallbacks(tick);close();displayReady=false;display.close();super.onPause();}
     @Override protected void onStop(){record("stop",stage);super.onStop();}
-    @Override protected void onDestroy(){record("destroy",stage);destroyed=true;ui.removeCallbacks(tick);clearImage();close();if(session.released())logs.shutdown();super.onDestroy();}
+    @Override protected void onDestroy(){record("destroy",stage);destroyed=true;configWorker.shutdown();ui.removeCallbacks(tick);clearImage();close();if(session.released())logs.shutdown();super.onDestroy();}
     @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(logs!=null)record("window_focus","focused="+focused+" stage="+stage);}
     public void surfaceCreated(SurfaceHolder h){if(h==surface.getHolder()){surfaceReady=true;record("surface_created","android_valid="+h.getSurface().isValid());openIfReady();}}
-    public void surfaceChanged(SurfaceHolder h,int format,int w,int height){if(h==surface.getHolder()){surfaceReady=true;record("surface_changed",w+"x"+height+" android_valid="+h.getSurface().isValid());openIfReady();}}
+    public void surfaceChanged(SurfaceHolder h,int format,int w,int height){if(h==surface.getHolder()){surfaceReady=true;layoutRail();record("surface_changed",w+"x"+height+" android_valid="+h.getSurface().isValid());openIfReady();}}
     public void surfaceDestroyed(SurfaceHolder h){if(h==surface.getHolder()){record("surface_destroyed",stage);surfaceReady=false;if(opening)close();}}
     private static boolean code(KeyEvent e,int n){return e.getKeyCode()==n||e.getScanCode()==n;}
     @Override public boolean dispatchKeyEvent(KeyEvent e){
-        boolean half=code(e,516)||code(e,KeyEvent.KEYCODE_FOCUS),halfOff=code(e,772),full=code(e,518)||code(e,KeyEvent.KEYCODE_CAMERA);
-        boolean centre=code(e,232)||code(e,KeyEvent.KEYCODE_DPAD_CENTER)||code(e,KeyEvent.KEYCODE_ENTER);
-        boolean menu=code(e,514)||code(e,KeyEvent.KEYCODE_MENU)||code(e,KeyEvent.KEYCODE_BACK);
-        if(centre&&getCurrentFocus() instanceof Button){
-            if(e.getKeyCode()==KeyEvent.KEYCODE_DPAD_CENTER||e.getKeyCode()==KeyEvent.KEYCODE_ENTER)return super.dispatchKeyEvent(e);
-            // Some Sony events carry only scan 232; Android cannot translate it.
-            if(e.getRepeatCount()==0&&e.getAction()==KeyEvent.ACTION_UP)getCurrentFocus().performClick();
+        int physical=NativeBindings.physical(e.getKeyCode(),e.getScanCode());
+        if(e.getAction()==KeyEvent.ACTION_UP&&NativeBindings.candidate(physical))session.controlRelease(physical);
+        if(menuOpen()&&menuTraceRemaining>0){
+            menuTraceRemaining--;record("menu_input","key="+e.getKeyCode()+" scan="+e.getScanCode()+" action="+e.getAction()+" repeat="+e.getRepeatCount());
+        }
+        if(NativeBindings.modeKey(physical)){
+            if(e.getAction()==KeyEvent.ACTION_DOWN)session.modeControl(physical);
             return true;
         }
-        if(!half&&!halfOff&&!full&&!centre&&!menu&&!code(e,774)&&!code(e,517))return super.dispatchKeyEvent(e);
+        int routed=menuKeys.route(e.getKeyCode(),e.getScanCode(),e.getAction(),e.getRepeatCount(),menuOpen()||controlActive);
+        if(routed!=MenuKeys.PASS){
+            if(routed==MenuKeys.OPEN){if(closing)exit();else openMenu();}
+            else if(routed==MenuKeys.CLOSE)closeMenu();
+            else if(routed==MenuKeys.BACK&&controlActive&&editor.grid()&&(code(e,514)||code(e,KeyEvent.KEYCODE_MENU)))openMenu();
+            else if(routed!=MenuKeys.EAT){
+                int count=e.getAction()==KeyEvent.ACTION_MULTIPLE?e.getRepeatCount():1;
+                if(controlActive)editor.navigate(routed,count,ControlLayout.input(physical)!=null);else settings.action(routed,e.getEventTime(),count);
+            }
+            return true;
+        }
+        boolean half=code(e,516)||code(e,KeyEvent.KEYCODE_FOCUS),halfOff=code(e,772),full=code(e,518)||code(e,KeyEvent.KEYCODE_CAMERA);
+        boolean menu=code(e,514)||code(e,KeyEvent.KEYCODE_MENU)||code(e,KeyEvent.KEYCODE_BACK);
+        if(NativeBindings.candidate(physical)){
+            if(physical==520){if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&!closing)openControl("fn");return true;}
+            if(e.getAction()==KeyEvent.ACTION_DOWN||e.getAction()==KeyEvent.ACTION_MULTIPLE)
+                session.control(physical,e.getRepeatCount(),e.getAction()==KeyEvent.ACTION_MULTIPLE?e.getRepeatCount():1,controlGeneration);
+            return true;
+        }
+        if(!half&&!halfOff&&!full&&!menu&&!code(e,774)&&!code(e,517)){
+            if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&unhandledKeyLogs++<32)
+                record("unhandled_key","key="+e.getKeyCode()+" scan="+e.getScanCode());
+            return super.dispatchKeyEvent(e);
+        }
         if(e.getRepeatCount()!=0)return true;
         record("key","key="+e.getKeyCode()+" scan="+e.getScanCode()+" action="+e.getAction()+" queue_ms="+(SystemClock.uptimeMillis()-e.getEventTime()));
         if(halfOff||(half&&e.getAction()==KeyEvent.ACTION_UP))session.focus(false);
-        else if(e.getAction()==KeyEvent.ACTION_DOWN){if(menu)exit();else if(!closing){if(half)session.focus(true);else if(full||centre)session.take();}}
+        else if(e.getAction()==KeyEvent.ACTION_DOWN){if(menu)exit();else if(!closing){if(half){if(captureReady)showViewfinder();session.focus(true);}else if(full)session.take();}}
         return true;
     }
     private final class ReviewView extends View {

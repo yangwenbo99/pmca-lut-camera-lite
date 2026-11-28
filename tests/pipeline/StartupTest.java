@@ -39,8 +39,9 @@ public final class StartupTest {
         java.nio.file.Files.createSymbolicLink(new File(context.info.nativeLibraryDir).toPath(),realLibraries.toPath());
         Environment.external=new File(root,"card");Environment.external.mkdirs();
         final List<String> events=new ArrayList<String>();CameraEx ex=new CameraEx();Camera camera=ex.camera;
+        final List<Integer> rawShots=new ArrayList<Integer>();
         LutCapture capture=new LutCapture(context,new LutCapture.Host(){
-            public void event(String n,String d){events.add(n+" "+d);}public void stage(String n,String d){}public void raw(Object r){}
+            public void event(String n,String d){events.add(n+" "+d);}public void stage(String n,String d){}public void raw(Object r,int shot){rawShots.add(shot);}
         });
         byte[] map6={0,0,0,0,-1,-1,0,0,-1,-1,-1,-1,0,0,0,0,0,0,0,6};byte[] map24=map6.clone();map24[19]=24;
         String rows=row("unknown",16,0,"MAP6.BIN",map6)+row("ILDCSC_MUSASHI8Gb",24,1,"MAP24R1.BIN",map24);
@@ -92,10 +93,19 @@ public final class StartupTest {
         check(CameraSequence.latest.defaults==null);
         check(CameraSequence.latest.mapped.values.get("MEMORY_MAP_FILE").equals(selected.avPath()));
         check(Boolean.FALSE.equals(CameraSequence.latest.mapped.values.get("AUTO_RELEASE_LOCK_ENABLED"))&&Boolean.TRUE.equals(CameraSequence.latest.mapped.values.get("INTERIM_PRE_REVIEW_ENABLED")));
-        check(CameraSequence.latest.registrations==2&&events.toString().contains("configured_unlock_done"));capture.close();
+        check(CameraSequence.latest.registrations==2&&events.toString().contains("configured_unlock_done"));
+        CameraSequence.ShutterSequenceCallback oldCallback=CameraSequence.latest.callback;CameraSequence.Options mapped=CameraSequence.latest.mapped;
+        capture.rearm(2);check(CameraSequence.latest.registrations==3&&CameraSequence.latest.unlocks==3&&CameraSequence.latest.mapped==mapped);
+        oldCallback.onShutterSequence(new CameraSequence.RawData());CameraSequence.latest.callback.onShutterSequence(new CameraSequence.RawData());
+        check(rawShots.equals(Arrays.asList(1,2)));capture.close();
         capture.configure(ex,camera,false);capture.register(false);
         check(Boolean.TRUE.equals(CameraSequence.latest.defaults.values.get("AUTO_RELEASE_LOCK_ENABLED")));
         check(CameraSequence.latest.defaults.values.size()==1);capture.close();
+        camera.actual.set("scene-mode","manual-exposure");camera.actual.set("iso-sensitivity","800");
+        Camera.Parameters lastWrite=camera.last;CameraSettingsReader reader=new CameraSettingsReader();
+        CameraSettings snapshot=reader.read(camera,true,525);
+        check(snapshot.mode().equals("M")&&snapshot.iso().equals("ISO 800")&&camera.last==lastWrite);
+        check(snapshot.binding(0).contains("unavailable")); // Missing Scalar APIs do not fabricate defaults.
         System.out.println("PASS startup: 5R/A7II map paths, firmware revisions, wrong/corrupt map rejection, SD cache/reuse/partial failure, scoped cleanup, settings/sequence restoration");
     }
 }

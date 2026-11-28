@@ -14,15 +14,32 @@ public final class CameraSessionTest {
     static final class Listener implements CameraSession.Listener {
         final CountDownLatch ready=new CountDownLatch(1),closed=new CountDownLatch(1),taken=new CountDownLatch(1),closeRequest=new CountDownLatch(1),complete=new CountDownLatch(1),canceled=new CountDownLatch(1),previewRequested=new CountDownLatch(1),failed=new CountDownLatch(1),prepared=new CountDownLatch(1);
         volatile Bitmap image;volatile String error,lastStage;
+        final BlockingQueue<Integer> shotsReady=new LinkedBlockingQueue<Integer>(),shotsTaken=new LinkedBlockingQueue<Integer>();
+        final BlockingQueue<ControlPanel> panels=new LinkedBlockingQueue<ControlPanel>();
+        int readyCount,takenCount;volatile CameraSettings settings;
+        final CountDownLatch resuming=new CountDownLatch(1);
         final List<String> order=Collections.synchronizedList(new ArrayList<String>());
         final CountDownLatch displayRequested=new CountDownLatch(1);
         boolean holdDisplay;volatile boolean sonyGraphics;volatile Runnable displayReady;
         public void status(String stage,String detail,boolean canCapture){
             lastStage=stage;
-            if(canCapture)order.add("ready");
+            if(stage.equals("Resuming preview"))resuming.countDown();
+            if(canCapture){order.add("ready");shotsReady.add(++readyCount);}
             if(canCapture)ready.countDown();if(stage.equals("Complete"))complete.countDown();if(stage.equals("Error")){error=detail;failed.countDown();}
         }
         public void image(Bitmap b){image=b;}
+        public void settings(CameraSettings value){settings=value;}
+        volatile ViewfinderState viewfinder;
+        public void viewfinder(ViewfinderState value){viewfinder=value;}
+        volatile String adjustment;
+        public void adjustment(String key){adjustment=key;}
+        volatile boolean focusHeld;
+        public void focusHold(boolean active){focusHeld=active;}
+        public void panel(ControlPanel value){panels.add(value);}
+        public void controlHint(String text){}
+        public void controlsMenu(){}
+        public void displayToggle(){}
+        public void model(String value){check(value!=null);}
         public void prepared(){prepared.countDown();}
         public void display(boolean sony,Runnable next){sonyGraphics=sony;order.add("display");displayReady=next;displayRequested.countDown();if(!holdDisplay)next.run();}
         public void graphics(){}
@@ -30,7 +47,7 @@ public final class CameraSessionTest {
         public void event(String name,String detail){
             if(name.equals("open_return"))order.add("open");
             if(name.startsWith("test_"))order.add(name.substring(5));
-            if(name.equals("capture_return"))taken.countDown();if(name.equals("close_request"))closeRequest.countDown();if(name.equals("cancel_return"))canceled.countDown();if(name.equals("preview_request_done"))previewRequested.countDown();
+            if(name.equals("capture_return")){taken.countDown();shotsTaken.add(++takenCount);}if(name.equals("close_request"))closeRequest.countDown();if(name.equals("cancel_return"))canceled.countDown();if(name.equals("preview_request_done"))previewRequested.countDown();
         }
     }
     static CameraSession start(Listener listener)throws Exception{
@@ -119,7 +136,64 @@ public final class CameraSessionTest {
         }
         ScalarProperties.platform="1.1";
     }
+    static void repeatedShots()throws Exception{
+        for(String platform:new String[]{"1.1","2.10"}){
+            ScalarProperties.platform=platform;Listener l=new Listener();CameraSession s=start(l);
+            check(l.shotsReady.poll(3,TimeUnit.SECONDS)==1);CameraEx ex=CameraEx.latest;LutCapture pipe=LutCapture.latest;
+            for(int shot=1;shot<=20;shot++){
+                LutCapture.entered=new CountDownLatch(1);LutCapture.proceed=new CountDownLatch(1);
+                s.take();check(l.shotsTaken.poll(3,TimeUnit.SECONDS)==shot);CameraEx.ShutterListener old=ex.shutter;
+                pipe.host.raw(new Object(),shot);await(LutCapture.entered);
+                int reads=ex.camera.reads;
+                s.take();s.inspectControl(525); // Busy inputs must not become a later shot/read RPC.
+                java.lang.reflect.Field field=CameraSession.class.getDeclaredField("work");field.setAccessible(true);
+                final CountDownLatch barrier=new CountDownLatch(1);
+                ((android.os.Handler)field.get(s)).postDelayed(new Runnable(){public void run(){barrier.countDown();}},250);
+                await(barrier);check(ex.camera.reads==reads);
+                LutCapture.proceed.countDown();check(l.shotsReady.poll(3,TimeUnit.SECONDS)==shot+1);
+                check(ex.takes==shot&&pipe.registrations==1&&pipe.rearms==shot&&pipe.closes==0);
+                check(l.image!=null&&!l.image.recycled);l.image.recycle();l.image=null;
+                old.onShutter(1); // Prior callback token cannot corrupt the next ready state.
+                LutCapture.rawFreed=new CountDownLatch(1);pipe.host.raw(new Object(),shot);await(LutCapture.rawFreed);LutCapture.rawFreed=null;
+            }
+            s.close();await(l.closed);check(ex.releases==1&&pipe.closes==1);
+        }
+        // Modern recovery requires a new preview notification, not a stale startup callback.
+        ScalarProperties.platform="2.10";Listener modern=new Listener();CameraSession session=start(modern);modern.shotsReady.take();
+        CameraEx ex=CameraEx.latest;CameraEx.PreviewStartListener initial=ex.preview;LutCapture pipe=LutCapture.latest;
+        LutCapture.entered=new CountDownLatch(1);LutCapture.proceed=new CountDownLatch(1);session.take();await(modern.taken);
+        pipe.host.raw(new Object(),1);await(LutCapture.entered);Camera.automaticPreview=false;LutCapture.proceed.countDown();await(modern.resuming);
+        session.take();initial.onPreviewStart();check(modern.shotsReady.poll(200,TimeUnit.MILLISECONDS)==null&&pipe.rearms==0);
+        ex.sendPreview();check(modern.shotsReady.poll(3,TimeUnit.SECONDS)==2&&ex.takes==1&&pipe.rearms==1);
+        if(modern.image!=null)modern.image.recycle();session.close();await(modern.closed);Camera.automaticPreview=true;
+        ScalarProperties.platform="1.1";
+        for(boolean processFailure:new boolean[]{false,true}){
+            LutCapture.failProcess=processFailure;LutCapture.failRearm=!processFailure;
+            LutCapture.entered=new CountDownLatch(1);LutCapture.proceed=new CountDownLatch(0);
+            Listener l=new Listener();CameraSession s=start(l);l.shotsReady.take();s.take();await(l.taken);
+            LutCapture.latest.host.raw(new Object(),1);await(LutCapture.entered);
+            check(l.shotsReady.poll(200,TimeUnit.MILLISECONDS)==null);s.take();s.close();await(l.closed);
+            check(CameraEx.latest.takes==1&&LutCapture.latest.rearms==0);
+        }
+        LutCapture.failProcess=LutCapture.failRearm=false;
+    }
+    static void recovery()throws Exception{
+        for(String platform:new String[]{"1.1","2.10"}){
+            ScalarProperties.platform=platform;Listener l=new Listener();CameraSession s=start(l);l.shotsReady.take();
+            try{
+                s.take();check(l.shotsTaken.poll(3,TimeUnit.SECONDS)==1);s.cancel();await(l.canceled);
+                CameraEx.latest.shutter.onShutter(1);check(l.shotsReady.poll(3,TimeUnit.SECONDS)==2);
+                LutCapture.failProcess=true;LutCapture.safeFallback=true;
+                LutCapture.entered=new CountDownLatch(1);LutCapture.proceed=new CountDownLatch(0);
+                s.take();check(l.shotsTaken.poll(3,TimeUnit.SECONDS)==2);LutCapture.latest.host.raw(new Object(),2);
+                check(l.shotsReady.poll(3,TimeUnit.SECONDS)==3);
+                check(CameraEx.latest.takes==2&&LutCapture.latest.rearms==2);
+            }finally{LutCapture.failProcess=false;LutCapture.safeFallback=false;s.close();await(l.closed);}
+        }
+        ScalarProperties.platform="1.1";
+    }
     public static void main(String[] args)throws Exception{
+        recovery();
         check(CaptureStartup.api("1.1")==1&&CaptureStartup.api("2.10")==10);
         check(CaptureStartup.automaticPreview("2.1.0")&&CaptureStartup.automaticPreview("1.0"));
         for(String version:new String[]{null,"", "1", "1.-1", "bad", "1.999999999999999", "1.2", "2.10"})check(!CaptureStartup.automaticPreview(version));
@@ -127,6 +201,7 @@ public final class CameraSessionTest {
         startupOrder();
         displayHandoff();
         previewDuringOpen();
+        repeatedShots();
         // Legacy loads assets with the camera open; modern still loads before open.
         // Failure/cancellation must release whichever resources have been acquired.
         for(String platform:new String[]{"1.1","2.10"})for(boolean fail:new boolean[]{false,true}){
@@ -172,21 +247,22 @@ public final class CameraSessionTest {
         check(canceled.camera.focusCancels==0); // Half release must not cancel AF during a pending shot.
         check(canceled.releases==0&&canceled.cancels==1);
         canceled.shutter.onShutter(1);await(l.closed);check(canceled.releases==1);
-        int freed=LutCapture.releases;canceledPipe.host.raw(new Object());check(LutCapture.releases==freed+1);
+        int freed=LutCapture.releases;canceledPipe.host.raw(new Object(),1);check(LutCapture.releases==freed+1);
         // A blocking store/grade worker must not block the camera queue or release its buffers.
         LutCapture.entered=new CountDownLatch(1);LutCapture.proceed=new CountDownLatch(1);
         l=new Listener();s=start(l);s.open(new SurfaceHolder(){});s.take();await(l.taken);
         CameraEx ex=CameraEx.latest;LutCapture pipe=LutCapture.latest;
-        pipe.host.raw(new Object());await(LutCapture.entered);s.close();await(l.closeRequest);
+        pipe.host.raw(new Object(),1);await(LutCapture.entered);s.close();await(l.closeRequest);
         check(ex.releases==0&&pipe.closes==0&&l.closed.getCount()==1);
         ex.shutter.onShutter(1); // Late cancellation cannot discard owned RAW.
         LutCapture.proceed.countDown();await(l.closed);check(ex.releases==1&&pipe.closes==1&&l.image==null);
         // A complete shot publishes an owned thumbnail, and a late shutter cannot overwrite Complete.
         LutCapture.entered=new CountDownLatch(1);LutCapture.proceed=new CountDownLatch(1);
         l=new Listener();s=start(l);s.take();await(l.taken);pipe=LutCapture.latest;
-        pipe.host.raw(new Object());await(LutCapture.entered);LutCapture.proceed.countDown();await(l.complete);
+        pipe.host.raw(new Object(),1);await(LutCapture.entered);LutCapture.proceed.countDown();await(l.complete);
+        l.shotsReady.take();check(l.shotsReady.poll(3,TimeUnit.SECONDS)==2);
         check(l.image!=null&&!l.image.recycled);l.image.recycle();CameraEx.latest.shutter.onShutter(1);s.close();await(l.closed);
-        check(pipe.closes==1&&"Complete".equals(l.lastStage));
+        check(pipe.closes==1&&"Ready".equals(l.lastStage));
         // A RAW arriving inside native teardown is queued before quit and must be drained.
         l=new Listener();s=start(l);LutCapture.emitOnClose=true;LutCapture.rawFreed=new CountDownLatch(1);
         s.close();await(l.closed);await(LutCapture.rawFreed);LutCapture.rawFreed=null;

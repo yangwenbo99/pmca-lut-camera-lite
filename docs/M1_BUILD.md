@@ -1,10 +1,14 @@
 # M1 build and camera test
 
-Current candidate: **0.1.12-m1** (versionCode 13), retaining the numeric-ARGB
-thumbnail handoff and fitted Canvas view from [Review1](SIMPLE_REVIEW.md), with
-colour bars, pixel/display probes and review-specific instrumentation removed.
-The review area now extends down to the button row. Normal operational logs remain.
-Historical results below retain their versions; cleanup-build camera checks are pending.
+Current candidate: **0.1.31-liveview2** (versionCode 32), adding [aspect-dependent live-view overlay alignment](LIVEVIEW_BOUNDS.md) after [focus-area alias corrections and Zone diagnostics](FOCUS2.md), [Fn fallback and six-slot layout corrections](FN_FALLBACK.md), [Wide AF and spot-position corrections](FOCUS1.md), [native-configured Fn, flexible-spot size and HOLD feedback](FN_MENU.md), [5R M/ISO correction and exposure feedback](CONTROLS4.md), [control/overlay/resume fixes](CONTROLS3.md) to [native shooting controls](SHOOTING_CONTROLS.md), [category settings](SETTINGS_MENU.md) and using [central app preferences
+and SD-persisted text sizing](APP_CONFIG.md) alongside [screen-profile
+identification and icon aspect correction](SCREEN_GEOMETRY.md) to [compact transparent
+text overlays and an API/aspect-selected icon rail](CAPTURE_LAYOUT.md), building on [repeat shooting,
+read-only settings/native assignments and icons](CONTROL_READBACK.md) and the
+[menu prototype](MENU_PROTOTYPE.md). MENU opens settings; use Exit for native-camera
+return. Editors and native-assigned actions are enabled; device verification is
+pending. The numeric-ARGB thumbnail path remains; colour bars remain removed.
+Historical results below retain their versions; current-build camera checks are pending.
 
 Latest owner evidence on **0.1.11-review1**: no photo review on 5R (accepted as a
 compromise), photo review on A7 II, and A7 II processing still takes only a few
@@ -22,7 +26,7 @@ bash build.sh --release
 Uses the repository-local JDK17, Android SDK36 and NDK r16b, overridable through
 `JAVA_HOME`, `ANDROID_SDK`, `ANDROID_NDK`. Requires the existing `out/test.keystore`
 and pinned MAP6/MAP24R1 dependencies from the root bootstrap script. It never replaces the
-signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.12-m1.apk`, checksum
+signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.31-liveview2.apk`, checksum
 and JSON build/source report. Both invocations produce a non-debuggable test APK.
 
 The independent app is `org.paulyang.pmcalutlite`, labelled **PMCA LUT Camera Lite**.
@@ -31,17 +35,23 @@ development-key build, not a public release.
 
 ## M1 functionality
 
-- English, flat rectangular buttons and text; original-colour live view.
-- One full Ilford Delta 400 LUT shot per launch; inherit exposure, size and JPEG
-  quality. Prepare single-shot JPEG and restore changed settings on close.
-- Physical half/full shutter, focused-button activation, AF, Cancel, Clear caches
-  and Exit.
+- English menus, side state icons and bottom exposure values; original-colour live view.
+- Sequential Ilford Delta 400 LUT shots in one launch, rearming after successful
+  store/cleanup and preview recovery. Inherit exposure, size and JPEG quality;
+  prepare single-shot JPEG and restore changed capture settings on close.
+- Physical half/full shutter and AF; MENU opens Settings with Exit app first.
+  Clear caches is in Settings. MENU/Back closes the menu; a menu-closing
+  half-press is consumed until release so it cannot accidentally take a shot.
 - Real processing stage/elapsed-time feedback; static graded thumbnail up to
   300×200, fitted to display aspect when the firmware reports it. The native path hands
   numeric ARGB colours to Java for bitmap creation and draws into an explicit
   Canvas rectangle. The accepted 5R no-review limitation is described above.
 - Camera command and processing workers are separate; close waits for exposed
   RAW processing/store to finish. Late results cannot display after close.
+- Parameter readbacks and native assignment interpretation run on the camera
+  worker while ready. The compact icon readout and menu display obtained values;
+  controls inspection does not apply exposure/focus/WB changes. Missing values
+  and unavailable assignments remain explicit. See the controls test above.
 - Logs: SD `LUTLITE/DIAG/TEST0.TXT` and `TEST1.TXT`, bounded, asynchronously written
   and closed between events.
 - Sony API 0/1 uses plain Android widgets and firmware-managed graphics, as in
@@ -85,12 +95,12 @@ leaves the parsed in-memory LUT available. Publication uses `ILDEL400.TMP` and
 rename. The log reports `cache=hit`, `rebuilt` or `write_failed` in `lut_prepared`.
 Clear caches removes the contents of Lite's SD cache and Android private cache,
 including partial files, on a background thread. Deletion is serialized with
-extraction/compilation; the button becomes available when camera setup is allowed
+extraction/compilation; the menu action becomes available when camera setup is allowed
 or after setup failure. It does not invalidate the current in-memory LUT; the next
 launch recreates the disk caches. Completion or failure is shown in a toast and
 recorded in the journal.
 
-Repeat shooting, LUT selection/import, settings editors,
+LUT selection/import, settings editors,
 live-colour approximation, gallery and independent file confirmation are later
 milestones. A finished store call is labelled as such, not a verified file.
 
@@ -98,7 +108,7 @@ milestones. A finished store call is labelled as such, not a verified file.
 
 1. Exit any shooting app and bring the development connector forward before
    installing with ADB, or install the APK through PMCA.
-2. Retest NEX-5R with 0.1.12-m1, keeping the settings and scene from the currently
+2. Retest NEX-5R with 0.1.31-liveview2, keeping the settings and scene from the currently
    working Capture Test 0.4 LUT ON run. First confirm ordinary
    native shooting works. Open Lite and wait for **Ready**. Expected log order:
    `startup_profile ... graphics=plain_android order=camera_lut_raw`,
@@ -109,22 +119,25 @@ milestones. A finished store call is labelled as such, not a verified file.
    A7 II uses `order=display_lut_camera_raw`, retains its 0.1.6 open/options/parameter
    contract, and still needs a regression capture on this APK.
 3. Half-press/full-press to shoot. Check that stage text and elapsed time remain
-   responsive; expect a static black-and-white thumbnail after the store returns.
-4. Press MENU/Exit; verify the full-size photo in native playback and that native
+   responsive. A7 II should show a thumbnail; the 5R no-review compromise is accepted.
+   Wait for Ready and take two more shots in the same launch. Check each output.
+   A failed/canceled capture or failed rearm requires Exit/reopen in this candidate.
+4. Select Exit; verify the full-size photo in native playback and that native
    shooting works. Record output appearance/dimensions separately from UI tests.
-5. Relaunch for focused Capture/AF/Cancel/Exit button tests. Centre must activate
-   the focused button, never turn a selected Exit into a shutter request.
-6. Check MENU/pause during opening, AF, before exposure and during processing.
+5. Check centre/directional keys report native assignments without taking a shot.
+   Check MENU then centre activates Exit app on the first menu opening.
+6. Check Exit/pause during opening, AF, before exposure and during processing.
    Confirm that exposed RAW is allowed to finish and the camera settings restore.
-7. Compare matched timings with 0.4 and send `LUTLITE/DIAG/` plus APK identity.
+7. Follow the readback/binding/icon checks linked above and send `LUTLITE/DIAG/`
+   plus APK identity. LUT-processing optimization remains deferred.
 8. Relaunch: `lut_prepared` should report `cache=hit` and zero text-parse time.
-   Select Clear caches; verify the cache directories are empty, then relaunch and
+   Select Settings → Clear caches; verify the cache directories are empty, then relaunch and
    check `cache=rebuilt`. Photos and `LUTLITE/DIAG/` should remain present.
 9. On a separate launch, briefly press/release during startup. Expect
    `input_ignored` before Ready and normal AF/capture on a new press after Ready.
    Early input must not consume the session's one capture attempt.
 
-If the 5R exposure remains pending, use MENU to cancel as in the supplied log.
+If the 5R exposure remains pending, request Exit and wait for cleanup.
 For the next comparison use the preserved `dist/SonyCaptureTest-0.4.apk`, **LUT
 ON**, with the same native settings/flash state and scene. Pair its `CAPTEST/`
 journal with Lite's `LUTLITE/DIAG/` journal. This distinguishes a Lite integration
