@@ -33,6 +33,8 @@ Readability checkpoint **`9b002ce`** built as 0.1.34 with full checks passing.
 **0.1.35-output** adds [mutually exclusive original-JPEG/RAW companion toggles](OUTPUT_MODES.md),
 SD persistence, next-shot output registration and ownership regressions. Camera
 acceptance remains pending; simultaneous original JPEG + RAW extras are deferred.
+**0.1.36-buttons** removes button padding/font insets and theme minimum dimensions,
+with centred single-line labels, for the reported bottom clipping at 100–120%.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -64,7 +66,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-`dist/PMCALutCameraLite-0.1.35-output.apk`; its camera acceptance is pending. Prior
+`dist/PMCALutCameraLite-0.1.36-buttons.apk`; its camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |

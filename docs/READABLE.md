@@ -1,5 +1,16 @@
 # Readability and EVF alignment — 0.1.34-readable
 
+## Button padding fix — 0.1.36-buttons
+
+VersionCode **37** addresses the owner's report of button labels clipped at the
+bottom at 100% and 120% menu text size. All app buttons now use zero vertical
+padding, four pixels of horizontal padding, no extra font padding, and no
+theme-imposed minimum dimensions. Labels are centred on a single line; labels
+too wide for their button use an ellipsis. This applies to Settings Back, LUT
+browser/preview actions and control-editor buttons. Camera confirmation is pending.
+
+## Original readability milestone
+
 VersionCode **35**. Widget labels and buttons explicitly use Android's default
 typeface with bold weight, including capture readouts, Settings, LUT menus and
 control editors. Canvas Settings retains its existing normal-weight paint.

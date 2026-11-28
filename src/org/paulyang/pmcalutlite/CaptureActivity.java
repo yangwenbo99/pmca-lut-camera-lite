@@ -125,7 +125,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void output(float value,boolean evf){physicalAspect=value;finder=evf;viewfinder.finder(evf);review.aspect(value);layoutRail();}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME,false);record("session","version=0.1.35-output android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version=0.1.36-buttons android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
         loadConfig();
     }
     private TextView text(int size){
