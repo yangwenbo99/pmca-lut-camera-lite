@@ -21,6 +21,12 @@ final class GalleryLoader {
     private final Context context;private final boolean sony;private final Events events;
     GalleryLoader(Context context,boolean sony,Events events){this.context=context;this.sony=sony;this.events=events;}
     Image load(File file,String indexedUri)throws Exception{
+        return load(file,indexedUri,1920,2073600);
+    }
+    Image thumbnail(File file,String indexedUri)throws Exception{
+        return load(file,indexedUri,256,49152);
+    }
+    private Image load(File file,String indexedUri,int edge,int pixels)throws Exception{
         if(!file.isFile())throw new IOException("Photo is no longer available");
         byte[] jpeg=null;String source;int orientation=1;
         if(sony){
@@ -48,7 +54,7 @@ final class GalleryLoader {
         if(jpeg==null)BitmapFactory.decodeFile(file.getPath(),options);else BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,options);
         if(options.outWidth<=0||options.outHeight<=0)throw new IOException("Invalid preview dimensions");
         int sourceWidth=options.outWidth,sourceHeight=options.outHeight,sample=1;
-        while(Math.max(sourceWidth,sourceHeight)/sample>1920||(long)(sourceWidth/sample)*(sourceHeight/sample)>2073600)sample*=2;
+        while((Math.max(sourceWidth,sourceHeight)+sample-1)/sample>edge||(long)((sourceWidth+sample-1)/sample)*((sourceHeight+sample-1)/sample)>pixels)sample*=2;
         options.inSampleSize=sample;options.inJustDecodeBounds=false;options.inPreferredConfig=Bitmap.Config.ARGB_8888;
         Bitmap bitmap=jpeg==null?BitmapFactory.decodeFile(file.getPath(),options):BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,options);
         if(bitmap==null)throw new IOException("Cannot decode photograph");

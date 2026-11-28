@@ -32,6 +32,9 @@ public final class GalleryLoaderTest {
         Bitmap.failRotate=false;logFailure[0]=true;
         try{loader.detail(file,visible,640,400);throw new AssertionError("event failure lost");}catch(IllegalStateException expected){}
         check(BitmapRegionDecoder.latest.recycled&&Bitmap.decoded.recycled&&Bitmap.rotated.recycled);
+        logFailure[0]=false;BitmapFactory.allowPreview=true;
+        GalleryLoader.Image thumb=loader.thumbnail(file,null);
+        check(thumb.bitmap.getWidth()<=256&&thumb.bitmap.getHeight()<=256&&(long)thumb.bitmap.getWidth()*thumb.bitmap.getHeight()<=49152);thumb.bitmap.recycle();
         System.out.println("PASS actual detail loader: region-only decode, EXIF rotations, decoder/bitmap ownership on success, decode failure, OOM and rotation failure");
     }
 }

@@ -12,7 +12,7 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current trial: 0.1.39-gallery-index.** Two [gallery comparison APKs](docs/GALLERY_TRIALS.md) now use Sony's database for photo indexing: Sony preview API with camera release, and embedded JPEG previews with the camera retained. Both support full-JPEG detail zoom through 32× fit and panning, and include [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
+**Current trial: 0.1.40-gallery-grid.** Two [gallery comparison APKs](docs/GALLERY_TRIALS.md) offer a 3×3 thumbnail grid, Sony database indexing and full-JPEG detail zoom through 32× fit: Sony preview API with camera release, and embedded JPEG previews with the camera retained. Both include [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
 Includes [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
 following [focus-area alias selection and readback](docs/FOCUS2.md),
 following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
@@ -54,7 +54,7 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.39-gallery-index-embedded.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.40-gallery-grid-embedded.apk` (run from the repository root).
 Use `GALLERY_MODE=sony bash build.sh --release` for the separate Sony-API trial.
 See [controls and comparison instructions](docs/GALLERY_TRIALS.md).
 

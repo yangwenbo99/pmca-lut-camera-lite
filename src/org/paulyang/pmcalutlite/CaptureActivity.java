@@ -450,6 +450,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             else if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&!galleryPlayHeld){galleryPlayHeld=true;if(galleryOpen())closeGallery();else openGallery();}
             return true;
         }
+        if(gallery!=null&&gallery.key(physical,e.getAction(),e.getRepeatCount(),legacyLayout))return true;
         if(e.getAction()==KeyEvent.ACTION_UP&&NativeBindings.candidate(physical))session.controlRelease(physical);
         int shortcut=LutMenu.shortcut(physical,legacyLayout);
         if(shortcut!=0&&(lutOpen()||(lutShortcutHeld&(1<<shortcut))!=0)){

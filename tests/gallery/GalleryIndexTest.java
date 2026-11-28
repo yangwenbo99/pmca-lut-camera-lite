@@ -57,6 +57,9 @@ public final class GalleryIndexTest {
         android.graphics.BitmapFactory.allowPreview=true;int queries=context.resolver.calls;
         GalleryLoader.Image image=new GalleryLoader(context,true,log).load(photo,FIRST);
         check(context.resolver.calls==queries&&FIRST.equals(com.sony.scalar.graphics.AvindexGraphics.requested));image.bitmap.recycle();
+        image=new GalleryLoader(context,true,log).thumbnail(photo,FIRST);
+        check(context.resolver.calls==queries&&FIRST.equals(com.sony.scalar.graphics.AvindexGraphics.requested));
+        check(image.bitmap.getWidth()<=256&&image.bitmap.getHeight()<=256&&(long)image.bitmap.getWidth()*image.bitmap.getHeight()<=49152);image.bitmap.recycle();
         System.out.println("PASS Sony catalog: JPEG-filtered capture order, no eager file/metadata reads, lazy path cache, metadata cleanup, invalid/mismatched paths, empty index and query-failure fallback");
     }
 }

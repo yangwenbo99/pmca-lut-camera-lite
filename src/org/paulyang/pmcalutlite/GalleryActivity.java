@@ -51,6 +51,7 @@ public final class GalleryActivity extends Activity {
         else if(leaving&&half&&event.getAction()==KeyEvent.ACTION_DOWN)returnShutterHeld=true;
         if(leaving)return true;
         if(physical==207){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)leave(true,false);return true;}
+        if(gallery.key(physical,event.getAction(),event.getRepeatCount(),legacy))return true;
         int action=keys.route(event.getKeyCode(),event.getScanCode(),event.getAction(),event.getRepeatCount(),true);
         if(action!=MenuKeys.EAT&&action!=MenuKeys.PASS)gallery.action(action,event.getAction()==KeyEvent.ACTION_MULTIPLE?event.getRepeatCount():1,ControlLayout.input(physical)!=null);
         return true;
