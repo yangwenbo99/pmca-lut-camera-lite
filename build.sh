@@ -27,7 +27,7 @@ for abi in armeabi armeabi-v7a; do
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 > "$build/native-$abi.log" 2>&1 || { cat "$build/native-$abi.log"; exit 1; }
   cmake --build "out/lut-lite/native-$abi" -j4 >> "$build/native-$abi.log" 2>&1 || { cat "$build/native-$abi.log"; exit 1; }
 done
-"$bt/aapt2" link -o "$build/unsigned.apk" --manifest AndroidManifest.xml -I "$jar" --min-sdk-version 10 --target-sdk-version 10 --version-name "0.1.37-gallery-$gallery"
+"$bt/aapt2" link -o "$build/unsigned.apk" --manifest AndroidManifest.xml -I "$jar" --min-sdk-version 10 --target-sdk-version 10 --replace-version --version-name "0.1.37-gallery-$gallery"
 find src -name '*.java' | sort > "$build/sources.txt"
 find "$build/generated" -name '*.java' ! -name '*Test.java' | sort >> "$build/sources.txt"
 javac -encoding UTF-8 --release 7 -Xlint:-options -cp "$jar" -d "$build/classes" @"$build/sources.txt"
