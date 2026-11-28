@@ -9,5 +9,8 @@ public final class BitmapFactory {
         if(options.inJustDecodeBounds){options.outWidth=6000;options.outHeight=4000;return null;}
         return new Bitmap(6000/options.inSampleSize,4000/options.inSampleSize);
     }
-    public static Bitmap decodeByteArray(byte[] bytes,int offset,int length,Options options){throw new AssertionError("Preview decode is forbidden for detail");}
+    public static Bitmap decodeByteArray(byte[] bytes,int offset,int length,Options options){
+        if(!allowPreview)throw new AssertionError("Preview decode is forbidden for detail");
+        return decodeFile("preview fixture",options);
+    }
 }

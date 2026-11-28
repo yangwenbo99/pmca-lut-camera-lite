@@ -20,17 +20,20 @@ final class GalleryLoader {
     }
     private final Context context;private final boolean sony;private final Events events;
     GalleryLoader(Context context,boolean sony,Events events){this.context=context;this.sony=sony;this.events=events;}
-    Image load(File file)throws Exception{
+    Image load(File file,String indexedUri)throws Exception{
         if(!file.isFile())throw new IOException("Photo is no longer available");
         byte[] jpeg=null;String source;int orientation=1;
         if(sony){
-            Class<?> media=Class.forName("com.sony.scalar.provider.AvindexStore$Images$Media");
-            Uri external=(Uri)media.getField("EXTERNAL_CONTENT_URI").get(null);
-            String selection="dcf_folder_number="+Integer.parseInt(file.getParentFile().getName().substring(0,3))+" AND dcf_file_number="+Integer.parseInt(file.getName().substring(4,8));
-            Cursor cursor=context.getContentResolver().query(external,new String[]{"_data"},selection,null,null);String uri;
-            if(cursor==null)throw new IOException("Sony photo index unavailable");
-            try{if(!cursor.moveToFirst())throw new IOException("Photo not yet in Sony index; press Retry");uri=cursor.getString(0);if(cursor.moveToNext())throw new IOException("Ambiguous Sony photo index entry");}
-            finally{cursor.close();}
+            String uri=indexedUri;
+            if(uri==null){
+                Class<?> media=Class.forName("com.sony.scalar.provider.AvindexStore$Images$Media");
+                Uri external=(Uri)media.getField("EXTERNAL_CONTENT_URI").get(null);
+                String selection="dcf_folder_number="+Integer.parseInt(file.getParentFile().getName().substring(0,3))+" AND dcf_file_number="+Integer.parseInt(file.getName().substring(4,8));
+                Cursor cursor=context.getContentResolver().query(external,new String[]{"_data"},selection,null,null);
+                if(cursor==null)throw new IOException("Sony photo index unavailable");
+                try{if(!cursor.moveToFirst())throw new IOException("Photo not yet in Sony index; press Retry");uri=cursor.getString(0);if(cursor.moveToNext())throw new IOException("Ambiguous Sony photo index entry");}
+                finally{cursor.close();}
+            }
             Method get=Class.forName("com.sony.scalar.graphics.AvindexGraphics").getMethod("getScreenNail",String.class);
             jpeg=(byte[])get.invoke(null,uri);
             if(jpeg==null||jpeg.length==0)throw new IOException("Sony screen-nail API returned no preview");

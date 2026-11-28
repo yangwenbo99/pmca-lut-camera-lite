@@ -20,13 +20,13 @@ final class GalleryView extends LinearLayout {
     private final Picture picture;
     private final Button zoomButton;
     private final GalleryTransform transform=new GalleryTransform();
-    private List<File> files=Collections.emptyList();
+    private List<GalleryIndex.Entry> files=Collections.emptyList();
     private Bitmap image;
     private GalleryLoader.Detail detail;
     private int selected,request;
     private boolean reading,closed,zooming,started,detailPending;
     private float pixelAspect=1;
-    private String source="";
+    private String source="",indexSource="";
     private String detailStatus="";
     GalleryView(Context context,boolean sony,int percent,final Host host){
         super(context);this.host=host;loader=new GalleryLoader(context,sony,host);setOrientation(VERTICAL);setBackgroundColor(Color.BLACK);
@@ -39,19 +39,20 @@ final class GalleryView extends LinearLayout {
         button(buttons,"Next",new OnClickListener(){public void onClick(View v){browse(1);}});
         button(buttons,"Retry",new OnClickListener(){public void onClick(View v){if(zooming&&image!=null)changed();else request();}});
         button(buttons,"Back",new OnClickListener(){public void onClick(View v){host.close(false);}});
-        UiText.scale(this,percent);title.setText("Gallery / "+(sony?"Sony API / camera closed":"Embedded preview / camera open"));message.setText("Reading DCIM...");
+        UiText.scale(this,percent);title.setText("Gallery / "+(sony?"Sony API / camera closed":"Embedded preview / camera open"));message.setText("Reading Sony image database...");
     }
     private TextView text(int size){TextView text=new TextView(getContext());UiText.style(text,size);text.setTextColor(Color.WHITE);text.setPadding(6,0,6,0);text.setGravity(Gravity.CENTER_VERTICAL);text.setIncludeFontPadding(false);return text;}
     private Button button(LinearLayout row,String label,OnClickListener click){Button b=new Button(getContext());UiText.style(b,16);b.setText(label);b.setFocusable(false);b.setOnClickListener(click);row.addView(b,new LayoutParams(0,-1,1));return b;}
     void start(){
         if(started||closed)return;started=true;
         io.execute(new Runnable(){public void run(){
-            List<File> found=Collections.emptyList();String failure=null;
-            try{found=GalleryFiles.scan(Environment.getExternalStorageDirectory());}catch(Exception e){failure=e.toString();}
-            final List<File> entries=found;final String error=failure;
-            ui.post(new Runnable(){public void run(){if(closed)return;files=entries;
+            GalleryIndex.Listing found=null;String failure=null;long start=SystemClock.elapsedRealtime();
+            try{found=GalleryIndex.list(getContext(),Environment.getExternalStorageDirectory(),host);}catch(Exception e){failure=e.toString();}
+            final GalleryIndex.Listing listing=found;final String error=failure;
+            host.event("gallery_index","source="+(found==null?"failed":found.source)+" count="+(found==null?0:found.entries.size())+" ms="+(SystemClock.elapsedRealtime()-start)+" error="+error);
+            ui.post(new Runnable(){public void run(){if(closed)return;if(listing!=null){files=listing.entries;indexSource=listing.source;}
                 host.event("gallery_list","count="+files.size()+" error="+error);
-                if(error!=null)message.setText(error);else if(files.isEmpty())message.setText("No DCF JPEG photos in DCIM / Back: capture");else request();
+                if(error!=null)message.setText(error);else if(files.isEmpty())message.setText("No JPEG photos in "+indexSource+" / reopen to refresh");else request();
             }});
         }});
     }
@@ -83,21 +84,22 @@ final class GalleryView extends LinearLayout {
     }
     private void request(){
         if(closed||files.isEmpty())return;request++;clear();detailStatus="";zooming=false;transform.reset();zoomButton.setText("Zoom");
-        title.setText((selected+1)+" / "+files.size()+"  "+files.get(selected).getParentFile().getName()+"/"+files.get(selected).getName());
+        title.setText((selected+1)+" / "+files.size()+"  "+files.get(selected).label());
         message.setText("Loading preview... / MENU or half-press: capture");schedule();
     }
     private void schedule(){
         if(closed||reading||files.isEmpty())return;
         if(image!=null){if(detailPending)scheduleDetail();return;}reading=true;
-        final File file=files.get(selected);final int token=request;
+        final GalleryIndex.Entry entry=files.get(selected);final int token=request;
         io.execute(new Runnable(){public void run(){
             GalleryLoader.Image result=null;String failure=null;long start=SystemClock.elapsedRealtime();
-            try{result=loader.load(file);}catch(Exception e){failure=CameraSession.cause(e).toString();}catch(OutOfMemoryError e){failure="Not enough memory for this preview";}
+            try{File file=GalleryIndex.file(entry,Environment.getExternalStorageDirectory());result=loader.load(file,entry.uri);}catch(Exception e){failure=CameraSession.cause(e).toString();}catch(OutOfMemoryError e){failure="Not enough memory for this preview";}
             final GalleryLoader.Image loaded=result;final String error=failure;
-            host.event("gallery_load","file="+file.getName()+" ms="+(SystemClock.elapsedRealtime()-start)+" error="+error);
+            host.event("gallery_load","file="+entry.label()+" ms="+(SystemClock.elapsedRealtime()-start)+" error="+error);
             ui.post(new Runnable(){public void run(){
                 reading=false;
                 if(closed||token!=request){if(loaded!=null)loaded.bitmap.recycle();if(!closed)schedule();return;}
+                title.setText((selected+1)+" / "+files.size()+"  "+entry.label());
                 if(error!=null){message.setText(error+" / Retry or browse another photo");return;}
                 image=loaded.bitmap;source=loaded.source;host.image();help();picture.invalidate();
             }});
@@ -109,7 +111,7 @@ final class GalleryView extends LinearLayout {
         float w=bounds[2]-bounds[0],h=bounds[3]-bounds[1];
         final float[] visible={Math.max(0,-bounds[0]/w),Math.max(0,-bounds[1]/h),Math.min(1,(picture.getWidth()-bounds[0])/w),Math.min(1,(picture.getHeight()-bounds[1])/h)};
         final int width=Math.max(1,(int)Math.ceil((visible[2]-visible[0])*w)),height=Math.max(1,(int)Math.ceil((visible[3]-visible[1])*h));
-        final File file=files.get(selected);final int token=request;reading=true;detailPending=false;
+        final File file=files.get(selected).file;final int token=request;reading=true;detailPending=false;
         io.execute(new Runnable(){public void run(){
             GalleryLoader.Detail result=null;String failure=null;long start=SystemClock.elapsedRealtime();
             try{result=loader.detail(file,visible,width,height);}catch(Exception e){failure=CameraSession.cause(e).toString();}

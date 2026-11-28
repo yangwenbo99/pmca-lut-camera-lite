@@ -40,6 +40,10 @@ with DCIM browsing, rotary preview zoom and directional panning. Native playback
 handoff is skipped pending an established round-trip protocol; camera tests are pending.
 **0.1.38-gallery-detail** adds bounded full-JPEG region decoding in both viewers,
 32× fit zoom, orientation-aware detail panning and coalesced/stale-safe reads.
+**0.1.39-gallery-index** uses Sony's JPEG database and lazy selected-photo filename
+resolution to avoid the initial DCIM walk. Owner reports 0.1.38 zoom/pan working
+and embedded navigation more responsive, with slow initial listing in both;
+database-first startup timing remains to be checked on camera.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -71,7 +75,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-the two `dist/PMCALutCameraLite-0.1.38-gallery-detail-*.apk` trials; their camera acceptance is pending. Prior
+the two `dist/PMCALutCameraLite-0.1.39-gallery-index-*.apk` trials; their camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |

@@ -18,11 +18,14 @@ public final class GalleryViewTest {
         Environment.root=new File(args[0]);File photo=new File(Environment.root,"DCIM/100MSDCF/DSC00001.JPG");photo.getParentFile().mkdirs();
         JpegPreviewTest.write(photo,JpegPreviewTest.photo(true,1,new byte[0],0,false));BitmapFactory.allowPreview=true;
         final boolean[] drained={false};
-        GalleryView view=new GalleryView(new Context(),false,100,new GalleryView.Host(){
+        Context context=new Context();context.resolver.cursor=new GalleryIndexTest.Rows(new Object[][]{{GalleryIndexTest.FIRST,100,1}});
+        com.sony.scalar.provider.AvindexStore.Images.Media.metadata.put(GalleryIndexTest.FIRST,new com.sony.scalar.provider.AvindexStore.Info("100MSDCF","DSC00001.JPG"));
+        GalleryView view=new GalleryView(context,false,100,new GalleryView.Host(){
             public void close(boolean shutter){}public void image(){}public void event(String name,String detail){}
         });
         try{
             view.start();ui();ui();check(field(view,"image")!=null);
+            check(context.resolver.calls==1&&com.sony.scalar.provider.AvindexStore.Images.Media.metadataCalls==1);
             block();view.action(MenuKeys.OK,1,false);entered(); // First detail read is blocked.
             view.action(MenuKeys.DOWN,6,true);view.action(MenuKeys.RIGHT,4,false);view.action(MenuKeys.DOWN,2,false);
             check(BitmapRegionDecoder.calls==1);unblock();
