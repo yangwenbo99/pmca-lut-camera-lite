@@ -14,7 +14,7 @@ APP = ROOT
 BUILD = Path(sys.argv[2]).resolve()
 GALLERY_MODE = os.environ.get('GALLERY_MODE', 'embedded')
 assert GALLERY_MODE in ('sony', 'embedded'), 'GALLERY_MODE must be sony or embedded'
-VERSION = '0.1.41-gallery-keys-' + GALLERY_MODE
+VERSION = '0.1.42-gallery-thumb-' + GALLERY_MODE
 APK = ROOT / ('dist/PMCALutCameraLite-' + VERSION + '.apk')
 PACKAGE = 'org.paulyang.pmcalutlite'
 REUSED = [ROOT / 'capture-test/src/org/paulyang/capturetest' / (n + '.java')
@@ -148,7 +148,7 @@ def verify():
             assert 'Advanced_SIMD' not in attrs
     badging = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'badging', str(APK)], text=True)
     assert "name='" + PACKAGE + "'" in badging
-    assert "versionCode='42'" in badging and "versionName='" + VERSION + "'" in badging
+    assert "versionCode='43'" in badging and "versionName='" + VERSION + "'" in badging
     assert re.search(r"(?:minSdkVersion|sdkVersion):'10'", badging)
     manifest = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'xmltree', str(APK), '--file', 'AndroidManifest.xml'], text=True)
     assert re.search(r'android:debuggable[^\n]*=false', manifest)

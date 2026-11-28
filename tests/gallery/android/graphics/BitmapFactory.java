@@ -9,6 +9,8 @@ public final class BitmapFactory {
     public static final List<Bitmap> decoded=new ArrayList<Bitmap>();
     public static final List<String> paths=new ArrayList<String>();
     public static String failFile;
+    public static byte[] tinyJpeg;
+    public static boolean badTinyBounds,badTinyDecode;
     public static CountDownLatch entered,release;
     public static Bitmap decodeFile(String path,Options options){
         if(!allowPreview)throw new AssertionError("Full JPEG decode is forbidden for detail");
@@ -20,6 +22,11 @@ public final class BitmapFactory {
     }
     public static Bitmap decodeByteArray(byte[] bytes,int offset,int length,Options options){
         if(!allowPreview)throw new AssertionError("Preview decode is forbidden for detail");
+        if(bytes==tinyJpeg){
+            if(options.inJustDecodeBounds){options.outWidth=badTinyBounds?-1:160;options.outHeight=badTinyBounds?-1:120;return null;}
+            paths.add("EXIF fixture");if(badTinyDecode)return null;
+            Bitmap bitmap=new Bitmap(160,120);decoded.add(bitmap);return bitmap;
+        }
         return decodeFile("preview fixture",options);
     }
 }

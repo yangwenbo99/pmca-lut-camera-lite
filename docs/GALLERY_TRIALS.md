@@ -1,17 +1,17 @@
-# Gallery comparison — 0.1.41-gallery-keys
+# Gallery comparison — 0.1.42-gallery-thumb
 
-Two APKs, both versionCode **42**, package `org.paulyang.pmcalutlite`, and the
+Two APKs, both versionCode **43**, package `org.paulyang.pmcalutlite`, and the
 existing development signing identity. Install either as an update, in either
 order; they replace one another and share the SD preferences. No uninstall is
 needed. The version name and source manifest identify the strategy.
 
 | APK suffix | Preview source | Camera lifecycle |
 | --- | --- | --- |
-| `gallery-keys-sony` | `AvindexGraphics.getScreenNail()` using the catalog's image ID for fit and grid; full-JPEG regions when zoomed | Release capture completely, open a camera-free gallery Activity; return waits for the decoder to finish, then starts capture again |
-| `gallery-keys-embedded` | JPEG's MPF preview, or a bounded sampled decode of the main JPEG for fit and grid; full-JPEG regions when zoomed | Keep the existing camera session open, block shooting while browsing, restore shooting on close |
+| `gallery-thumb-sony` | Grid: EXIF thumbnail first, Sony screen nail fallback. Fit: `AvindexGraphics.getScreenNail()`. Zoom: full-JPEG regions | Release capture completely, open a camera-free gallery Activity; return waits for the decoder to finish, then starts capture again |
+| `gallery-thumb-embedded` | Grid: EXIF thumbnail first, MPF/sampled JPEG fallback. Fit: MPF/sampled JPEG. Zoom: full-JPEG regions | Keep the existing camera session open, block shooting while browsing, restore shooting on close |
 
-The **Sony fit/grid views have no file-preview fallback**, so success/failure actually
-tests the Sony API. Both variants use Android's `BitmapRegionDecoder` on the full
+The **Sony fit view has no file-preview fallback**, so success/failure there
+tests the Sony API. The grids now share an EXIF-thumbnail fast path. Both variants use Android's `BitmapRegionDecoder` on the full
 JPEG for zoom detail. The embedded variant never invokes the Sony preview decoder.
 Both list JPEGs from Sony's image database, including photos taken outside
 this app; original and graded JPEGs appear as separate entries. This trial
@@ -94,10 +94,19 @@ are used for both viewers.
 
 ### Thumbnail grid
 
-The grid uses the same original Lite renderer and controls in both variants, with
-their respective preview source decoded at a smaller size: at most a 256-pixel
-long edge and 49,152 pixels per thumbnail. It does not copy Sony application code
-or artwork, and does not call a different vendor thumbnail API.
+After the owner reported both grids comparably slow, 0.1.42 adds the same fast
+path to both: Android `ExifInterface.getThumbnail()` retrieves the JPEG's small
+EXIF thumbnail, then the existing bounded decoder applies EXIF orientation.
+When successful, it skips the larger MPF read or Sony screen-nail call entirely.
+The locally supplied camera JPEG contains a **160×120**, **12,246-byte** EXIF
+thumbnail; availability and size vary by file. This local inspection does not
+measure on-camera latency of the Android EXIF implementation.
+
+Missing, empty, unreadable or undecodable EXIF thumbnails fall back to each
+variant's earlier preview source. The decode cap remains a 256-pixel long edge
+and 49,152 pixels per thumbnail. Tiny thumbnails are fitted to the cells, so grid
+images can look softer; opening a photo still loads its normal larger fit preview,
+and zoom still uses full-JPEG regions. No Sony application code or artwork is copied.
 
 Only the visible page is loaded, selected cell first, through the same serial
 worker used for single-photo/detail decoding. Each cell appears as it completes;
@@ -113,10 +122,10 @@ The cache survives grid/photo switches but is freed on gallery close; no persist
 SD cache or off-page preloading is added. Opening the selected photo loads its
 normal fit preview; zoom then loads full-JPEG detail as before.
 
-The first uncached page still reads up to nine preview sources. A smaller bitmap
-reduces decode/memory work, but does not avoid the Sony screen-nail call or MPF
-read itself. Compare cold-page population, rapid selection and warm-page revisits
-separately rather than assuming either source wins.
+The first uncached page still resolves up to nine filenames and reads their EXIF
+metadata/thumbnails. Files using the fallback still pay the larger preview-read
+cost. Compare cold-page population, rapid selection and warm-page revisits
+separately; the two grids now use the same source whenever EXIF thumbnails work.
 
 ### Single photo and detail
 
@@ -164,7 +173,8 @@ References:
 For each APK on each body, open a landscape and portrait JPEG; note the source
 and dimensions shown. Enter the grid with the physical shortcut and the touch
 button. Compare first-page population, wheel/arrow responsiveness while cells
-load, opening a photo, and returning to a cached page. Try rapid page changes,
+load, opening a photo, and returning to a cached page. Check thumbnail orientation
+and appearance against the opened photo, including graded images. Try rapid page changes,
 the partly filled last page, and half-press while thumbnails are loading.
 Check that Left/counter-clockwise selects older photos at fit. On A7 II, try C3
 to enter zoom, then C3 and AF/MF–AEL to reduce it. Hold MENU while detail is loading:
@@ -191,6 +201,10 @@ Grid events: `gallery_grid` records mode switches, `gallery_thumbnail` records
 individual load time/errors, and `gallery_grid_ready` reports time until every
 visible cell has either a thumbnail or an error placeholder. Cached revisits are
 included, so compare those separately from first loads.
+The EXIF path logs `gallery_exif_thumbnail` (encoded bytes and metadata/thumbnail
+read time), `gallery_exif_fallback` on failure, and `gallery_source` with
+`source=EXIF thumbnail` plus decoded dimensions. These distinguish fast-path hits
+from the larger preview fallback without guessing from the thumbnail appearance.
 
 ## Build and checks
 
@@ -202,8 +216,8 @@ GALLERY_MODE=embedded bash build.sh --release
 Default is `embedded`. Build the variants sequentially because the existing native
 build directories are shared. Generated `GalleryBuild.java`, APK version name and
 `SOURCES.json` all derive from the validated mode. APK filenames are
-`dist/PMCALutCameraLite-0.1.41-gallery-keys-sony.apk` and
-`dist/PMCALutCameraLite-0.1.41-gallery-keys-embedded.apk`.
+`dist/PMCALutCameraLite-0.1.42-gallery-thumb-sony.apk` and
+`dist/PMCALutCameraLite-0.1.42-gallery-thumb-embedded.apk`.
 
 Host tests cover MPF bounds/bytes, both TIFF byte orders, all EXIF orientation
 values, missing MPF, DCF ordering/path boundaries, zoom/pan geometry, physical pixel
@@ -216,6 +230,10 @@ and held-key isolation, the actual worker's selected-first/visible-only loading,
 failed-cell retry, cache reuse/eviction, rendered selection, stale-page disposal
 and close/drain ordering. Both preview loaders are checked against the smaller
 thumbnail decode cap. Actual thumbnail quality, speed and keys need camera tests.
+EXIF fast-path tests use Android test doubles to verify that both variants skip
+their larger sources on success, preserve all eight orientation cases, fall back
+on missing/empty/failed/undecodable thumbnails, and retain their fit-view sources.
+The firmware EXIF parser and its performance require camera testing.
 Binding tests exercise physical/Android arrow codes, rotary pulses/MULTIPLE,
 touch directions, contextual C3/AEL aliases, MENU-to-fit during an active detail
 read, simultaneous/held-key releases, and half-press return to capture.

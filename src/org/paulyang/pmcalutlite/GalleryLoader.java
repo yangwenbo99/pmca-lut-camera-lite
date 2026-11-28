@@ -3,7 +3,9 @@ package org.paulyang.pmcalutlite;
 import android.content.Context;
 import android.database.Cursor;
 import android.graphics.*;
+import android.media.ExifInterface;
 import android.net.Uri;
+import android.os.SystemClock;
 import java.io.*;
 import java.lang.reflect.Method;
 
@@ -24,6 +26,16 @@ final class GalleryLoader {
         return load(file,indexedUri,1920,2073600);
     }
     Image thumbnail(File file,String indexedUri)throws Exception{
+        long start=SystemClock.elapsedRealtime();
+        try{
+            ExifInterface exif=new ExifInterface(file.getPath());byte[] jpeg=exif.getThumbnail();
+            events.event("gallery_exif_thumbnail","file="+file.getName()+" bytes="+(jpeg==null?0:jpeg.length)+" read_ms="+(SystemClock.elapsedRealtime()-start));
+            if(jpeg!=null&&jpeg.length>0){
+                int orientation=exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,1);if(orientation<1||orientation>8)orientation=1;
+                return decode(file,jpeg,"EXIF thumbnail",orientation,256,49152);
+            }
+        }catch(Exception e){events.event("gallery_exif_fallback",file.getName()+" "+e);}
+        catch(LinkageError e){events.event("gallery_exif_fallback",file.getName()+" "+e);}
         return load(file,indexedUri,256,49152);
     }
     private Image load(File file,String indexedUri,int edge,int pixels)throws Exception{
@@ -50,6 +62,9 @@ final class GalleryLoader {
             catch(IOException e){events.event("gallery_embedded_error",file.getName()+" "+e);orientation=JpegPreview.orientation(file);}
             source=jpeg==null?"Sampled full JPEG":"Embedded MPF preview";
         }
+        return decode(file,jpeg,source,orientation,edge,pixels);
+    }
+    private Image decode(File file,byte[] jpeg,String source,int orientation,int edge,int pixels)throws IOException{
         BitmapFactory.Options options=new BitmapFactory.Options();options.inJustDecodeBounds=true;
         if(jpeg==null)BitmapFactory.decodeFile(file.getPath(),options);else BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,options);
         if(options.outWidth<=0||options.outHeight<=0)throw new IOException("Invalid preview dimensions");
