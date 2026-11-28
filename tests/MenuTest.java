@@ -43,6 +43,10 @@ public final class MenuTest {
         for(int id=0;id<=SettingsMenu.DISPLAY;id++)check(seen[id]);
         for(int id=SettingsMenu.SIZE_BASE;id<SettingsMenu.SIZE_BASE+6;id++)check(seen[id]);
         check(seen[SettingsMenu.MENU_SIZE]&&seen[SettingsMenu.ICON_SIZE]);
+        check(seen[SettingsMenu.SAVE_ORIGINAL]&&seen[SettingsMenu.SAVE_RAW]);
+        menu.outputs(true,false,false);check(menu.value(7,false,false).equals("Graded + original JPEG"));
+        menu.outputs(false,true,false);check(menu.value(SettingsMenu.SAVE_RAW,false,false).startsWith("On"));
+        check(menu.value(SettingsMenu.SAVE_ORIGINAL,false,false).startsWith("Off"));
         // The picker opens at the applied value; navigation and cancellation never apply it.
         selectItem(menu,SettingsMenu.DISPLAY_CATEGORY);check(menu.enter());
         selectItem(menu,SettingsMenu.TEXT_SIZE);check(menu.enter());

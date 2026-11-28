@@ -193,6 +193,7 @@ public final class CameraSessionTest {
         ScalarProperties.platform="1.1";
     }
     public static void main(String[] args)throws Exception{
+        outputChanges();
         lutWork();
         recovery();
         check(CaptureStartup.api("1.1")==1&&CaptureStartup.api("2.10")==10);
@@ -294,5 +295,19 @@ public final class CameraSessionTest {
         s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c){throw new AssertionError("LUT task during shot");}public void done(String error){check(error.contains("busy"));refused.countDown();}});
         await(refused);s.close();await(l.canceled);CameraEx.latest.shutter.onShutter(1);await(l.closed);
         System.out.println("PASS LUT worker ownership: capture exclusion, serialized tasks, failure recovery, camera-queue responsiveness and deferred close");
+    }
+    static void outputChanges()throws Exception{
+        Listener listener=new Listener();CameraSession session=start(listener);final LutCapture pipe=LutCapture.latest;
+        final BlockingQueue<String> changes=new LinkedBlockingQueue<String>();
+        CameraSession.OutputChange done=new CameraSession.OutputChange(){public void done(String error){changes.add(error==null?"ok":error);}};
+        session.outputs(true,false,done);check("ok".equals(changes.poll(3,TimeUnit.SECONDS))&&pipe.saveOriginal&&!pipe.shotOriginal);
+        session.take();await(listener.taken);check(pipe.shotOriginal&&!pipe.shotRaw&&pipe.outputArms==1);
+        session.outputs(false,true,done);check(changes.poll(3,TimeUnit.SECONDS).contains("busy")&&pipe.saveOriginal&&!pipe.saveRaw);
+        session.close();await(listener.canceled);CameraEx.latest.shutter.onShutter(1);await(listener.closed);
+        session.outputs(false,true,done);check(changes.poll(3,TimeUnit.SECONDS).contains("closed"));
+        listener=new Listener();session=start(listener);LutCapture.failOutputArm=true;
+        try{session.take();await(listener.failed);check(CameraEx.latest.takes==0);}
+        finally{LutCapture.failOutputArm=false;session.close();await(listener.closed);}
+        System.out.println("PASS output controls: worker ordering, next-shot snapshot, busy/closed rejection and registration failure prevents exposure");
     }
 }

@@ -32,6 +32,7 @@ final class CameraSession {
     }
     private interface Operation {void run()throws Exception;}
     interface LutTask {void run(LutCapture capture)throws Exception;void done(String error);}
+    interface OutputChange {void done(String error);}
     private interface Callback {void call(Object[] args)throws Exception;}
     private final Context context;
     private final Listener listener;
@@ -395,7 +396,7 @@ final class CameraSession {
         submit("capture",new Operation(){public void run()throws Exception{
         if(closing||generation!=readyGeneration||!readyForInput||!attempt.available())return;
          if(controls!=null){if(controls.editing())return;controls.shutter(true);}
-         readyForInput=false;feedback.clear();publishViewfinder();stage("Capturing","Waiting for exposure / RAW");attempt.take();
+         readyForInput=false;pipeline.armOutputs();feedback.clear();publishViewfinder();stage("Capturing","Waiting for exposure / RAW");attempt.take();
         final int shot=attempt.shot();
         work.postDelayed(new Runnable(){public void run(){if(!released&&shot==attempt.shot()&&attempt.pending()){
             event("capture_pending","after_ms=10000");
@@ -490,6 +491,14 @@ final class CameraSession {
     void dismissEditor(final int token){submit("edit_cancel",new Operation(){public void run(){
         if(controls!=null)try{controls.dismiss(token);}catch(Exception e){controls.editorFailed(e);}
     }});}
+    void outputs(final boolean original,final boolean raw,final OutputChange done){
+        if(closing||released){done.done("Camera session is closed.");return;}
+        submit("output_options",new Operation(){public void run(){
+            if(closing||!readyForInput||!attempt.available()||lutBusy){done.done("Camera is busy; try again when ready.");return;}
+            try{pipeline.setOutputs(original,raw);done.done(null);}
+            catch(Exception e){done.done("Output setting unavailable: "+cause(e));}
+        }});
+    }
     void lutTask(final LutTask task){
         if(closing||released){task.done("Camera session is closed.");return;}
         submit("lut_task",new Operation(){public void run(){

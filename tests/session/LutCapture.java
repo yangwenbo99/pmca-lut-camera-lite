@@ -6,6 +6,17 @@ import java.util.concurrent.*;
 
 /** Deliberately stalled native processing double for the real CameraSession. */
 final class LutCapture {
+    boolean saveOriginal,saveRaw,shotOriginal,shotRaw;int outputArms;
+    static boolean failOutputArm;
+    void armOutputs()throws Exception{
+        if(!Thread.currentThread().getName().equals("lite-camera"))throw new AssertionError();
+        if(failOutputArm)throw new java.io.IOException("output registration failed");
+        shotOriginal=saveOriginal;shotRaw=saveRaw;outputArms++;
+    }
+    void setOutputs(boolean original,boolean raw)throws Exception{
+        if(!Thread.currentThread().getName().equals("lite-camera"))throw new AssertionError();
+        if(original&&raw)throw new IllegalArgumentException();saveOriginal=original;saveRaw=raw;
+    }
     static final String NAME="synthetic";
     interface Host {void event(String name,String detail);void stage(String name,String detail);void raw(Object raw,int shot);}
     static volatile LutCapture latest;static volatile int releases;static CountDownLatch entered,proceed,rawFreed;

@@ -50,10 +50,16 @@ public final class AppConfigTest {
         check(AppConfig.load(file)==120);AppConfig.save(file,140);
         java.util.Properties persisted=new java.util.Properties();FileInputStream input=new FileInputStream(file);
         try{persisted.load(input);}finally{input.close();}
-        check(persisted.size()==4&&"140".equals(persisted.getProperty("text_scale_percent")));
+        check(persisted.size()==6&&"140".equals(persisted.getProperty("text_scale_percent")));
         AppConfig.saveScale(file,1,170);AppConfig.saveScale(file,2,200);
         AppConfig.saveLut(file,"SLFADE.CUB");check(AppConfig.load(file)==140&&AppConfig.lut(file).equals("SLFADE.CUB"));
         check(AppConfig.scale(file,1)==170&&AppConfig.scale(file,2)==200);
+        check(!AppConfig.outputs(file)[0]&&!AppConfig.outputs(file)[1]);
+        AppConfig.saveOutputs(file,true,false);AppConfig.saveLut(file,"SLFADE.CUB");AppConfig.saveScale(file,1,170);
+        check(AppConfig.outputs(file)[0]&&!AppConfig.outputs(file)[1]&&AppConfig.scale(file,2)==200);
+        AppConfig.saveOutputs(file,false,true);check(!AppConfig.outputs(file)[0]&&AppConfig.outputs(file)[1]);
+        try{AppConfig.saveOutputs(file,true,true);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        check(AppConfig.outputs(file)[1]);
         AppConfig.save(file,120);check(AppConfig.lut(file).equals("SLFADE.CUB"));AppConfig.save(file,140);
         check(AppConfig.scale(file,1)==170&&AppConfig.scale(file,2)==200);
         File backup=new File(file.getParentFile(),AppConfig.BACKUP);

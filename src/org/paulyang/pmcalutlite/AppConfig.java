@@ -10,6 +10,7 @@ final class AppConfig {
     static final int DEFAULT=100;
     static final String[] SCALES={"text_scale_percent","menu_scale_percent","icon_scale_percent"};
     static final int[] PERCENTS={80,100,120,140,170,200};
+    static final String ORIGINAL="save_original_jpeg",RAW="save_raw";
     interface Rename {boolean move(File from,File to);}
     private static final Rename RENAME=new Rename(){public boolean move(File from,File to){return from.renameTo(to);}};
     static boolean valid(int percent){for(int value:PERCENTS)if(value==percent)return true;return false;}
@@ -31,6 +32,14 @@ final class AppConfig {
         catch(NumberFormatException invalid){return DEFAULT;}
     }
     static synchronized String lut(File file)throws IOException{return read(file).getProperty("selected_lut","@SLNEON");}
+    static synchronized boolean[] outputs(File file)throws IOException{
+        Properties values=read(file);boolean original=Boolean.parseBoolean(values.getProperty(ORIGINAL));
+        return new boolean[]{original,!original&&Boolean.parseBoolean(values.getProperty(RAW))};
+    }
+    static synchronized void saveOutputs(File file,boolean original,boolean raw)throws IOException{
+        if(original&&raw)throw new IllegalArgumentException("Choose one extra output format");
+        Properties values=read(file);values.setProperty(ORIGINAL,String.valueOf(original));values.setProperty(RAW,String.valueOf(raw));publish(file,values,RENAME);
+    }
     static synchronized void saveLut(File file,String id)throws IOException{
         Properties values=read(file);values.setProperty("selected_lut",id);publish(file,values,RENAME);
     }
@@ -55,6 +64,8 @@ final class AppConfig {
             Properties values=new Properties();
             for(int kind=0;kind<SCALES.length;kind++)values.setProperty(SCALES[kind],String.valueOf(percent(source,kind)));
             values.setProperty("selected_lut",source.getProperty("selected_lut","@SLNEON"));
+            boolean original=Boolean.parseBoolean(source.getProperty(ORIGINAL));
+            values.setProperty(ORIGINAL,String.valueOf(original));values.setProperty(RAW,String.valueOf(!original&&Boolean.parseBoolean(source.getProperty(RAW))));
             FileOutputStream output=new FileOutputStream(temporary);
             try{values.store(output,"PMCA LUT Camera Lite app preferences");output.flush();output.getFD().sync();}
             finally{output.close();}

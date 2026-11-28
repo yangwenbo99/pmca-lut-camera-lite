@@ -12,7 +12,7 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current build: 0.1.34-readable.** Adds [heavier widget text, independent sizes through 200%, and EVF overlay alignment](docs/READABLE.md), following [preview improvements](docs/PREVIEW2.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
+**Current build: 0.1.35-output.** Adds [original-JPEG and RAW save toggles](docs/OUTPUT_MODES.md), following [heavier widget text, independent sizes through 200%, and EVF overlay alignment](docs/READABLE.md), [preview improvements](docs/PREVIEW2.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
 Includes [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
 following [focus-area alias selection and readback](docs/FOCUS2.md),
 following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
@@ -54,7 +54,7 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.34-readable.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.35-output.apk` (run from the repository root).
 
 ## Documentation
 

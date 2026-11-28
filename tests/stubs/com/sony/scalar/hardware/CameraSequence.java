@@ -19,22 +19,28 @@ public final class CameraSequence {
         if(registrations==1)defaults=options;else mapped=options;
         if(registrations==2&&failRegister)throw new IllegalStateException("simulated registration failure");
     }
-    public int stores,rawStores,releases;public boolean failStore;
+    public int stores,rawStores,releases,failStoreAt;public boolean failStore;
+    public final java.util.List<String> saved=new java.util.ArrayList<String>();
     public static class RawData {
         public int releases;
         public void release(){releases++;if(releases>1)throw new AssertionError("RAW double release");}
     }
     public static class DefaultDevelopFilter {
-        public static boolean fail;public static OptimizedImage output;
+        public static boolean fail,refuseRaw;public static OptimizedImage output;
+        private RawData raw;private boolean releaseRaw,rawFile;
         public boolean isSupported(){return true;}
-        public void setSource(RawData raw,boolean release){if(release)throw new AssertionError();}
-        public boolean execute(){output=fail?null:new OptimizedImage();return !fail;}
+        public void setSource(RawData raw,boolean release){this.raw=raw;releaseRaw=release;}
+        public void setRawFileStoreEnabled(boolean enabled){rawFile=enabled&&!refuseRaw;}
+        public boolean isRawFileStoreEnabled(){return rawFile;}
+        public boolean execute(){output=fail?null:new OptimizedImage();if(output!=null)output.rawCompanion=rawFile;return !fail;}
         public OptimizedImage getOutput(){return output;}
-        public void release(){}
+        public void release(){if(releaseRaw){raw.release();releaseRaw=false;}}
     }
     public void storeImage(OptimizedImage image,boolean release){
-        stores++;if(failStore)throw new IllegalStateException("unknown native outcome");
-        if(!release)throw new AssertionError();image.release();
+        if(image.releases!=0)throw new AssertionError("use after release");
+        stores++;if(failStore||stores==failStoreAt)throw new IllegalStateException("unknown native outcome");
+        saved.add((image.graded?"graded":"original")+(image.rawCompanion?"+raw":"")+(release?":release":":retain"));
+        if(release)image.release();
     }
     public void storeImage(RawData raw,boolean release){stores++;rawStores++;if(!release)throw new AssertionError();raw.release();}
     public void setReleaseLock(boolean locked){if(locked)throw new AssertionError();unlocks++;}

@@ -18,11 +18,11 @@ into the app config, and never replay such values from SD on launch.
 | App-drawn overlay visibility and grid choices | Save when implemented; native display/grid preferences, where used, still come from the camera |
 | Selected LUT | Implemented in 0.1.32: `selected_lut`, a filename within `LUTLITE/LUTS/` or `@SLNEON` for the bundled look |
 | Original-colour vs approximate LUT live preview | Save the app's preview choice when implemented, not the temporary native colour/WB parameters used to produce it |
-| Graded-only / also save original / also save RAW | Save the app's output policy when implemented; this is distinct from copying native quality, size or storage-format parameters |
+| Graded-only / also save original / also save RAW | Implemented in 0.1.35: `save_original_jpeg` and `save_raw`, mutually exclusive extras; distinct from native quality/size/storage-format parameters |
 | App-generated graded-shot review | Save its enable/duration choice when those controls are implemented |
 | Library/gallery presentation | Save user-facing sort/filter/info choices if those controls are added; not a last-photo reference or transient selection |
 
-Three size preferences and selected LUT are currently saved. The other rows define where existing planned
+Three size preferences, selected LUT and the two output toggles are currently saved. The other rows define where existing planned
 features' preferences belong; they add no new settings or speculative keys now.
 
 **Always obtain from the camera, not APP.CFG:** exposure mode, aperture, shutter
@@ -68,6 +68,8 @@ text_scale_percent=120
 menu_scale_percent=100
 icon_scale_percent=100
 selected_lut=@SLNEON
+save_original_jpeg=false
+save_raw=false
 ```
 
 Allowed percentages are 80, 100, 120, 140, 170 and 200. The file is created on the first menu
@@ -82,6 +84,9 @@ on the processing worker; startup reads selection during LUT preparation.
 All config operations synchronize on `AppConfig` so each read/modify/write retains
 the other app-owned preference. Missing/unloadable selected LUTs fall back to Neon
 with a diagnostic event, without overwriting the saved preference.
+Output toggles default to false; if a manually edited file enables both, original
+JPEG takes precedence. See [output modes](OUTPUT_MODES.md) for next-shot application
+and save-failure retry behaviour.
 Each save writes and syncs a same-directory `APP.TMP` file, moves an existing
 `APP.CFG` to `APP.BAK`, then publishes the temporary file to the now-unused
 `APP.CFG` name. Every rename targets an unused name. An older backup is removed

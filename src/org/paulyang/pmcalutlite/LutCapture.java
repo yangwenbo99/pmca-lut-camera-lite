@@ -12,7 +12,7 @@ import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Adapted from Capture Test 0.4: one exposure, full LUT, one Sony JPEG store. */
+/** One exposure, full LUT, and the selected original-JPEG or RAW companion. */
 final class LutCapture {
     static final String NAME=LutFiles.DEFAULT_TITLE;
     private static final String LUT="ad6e77494ed43442656dc081074d083d41ef8b9c706f8cfc33b808d3487ff585";
@@ -35,10 +35,17 @@ final class LutCapture {
     private CaptureStoreEvents storeEvents;
     private final StoreReceipt receipt=new StoreReceipt(Environment.getExternalStorageDirectory());
     private volatile String saveResult="No store attempted";
+    private boolean saveOriginal,saveRaw;
+    private boolean shotOriginal,shotRaw;
+    private Object uncertainImage;
     LutCapture(Context context,Host host){this.context=context;this.host=host;}
     private static Object call(Object owner,String method)throws Exception{return owner.getClass().getMethod(method).invoke(owner);}
     private void event(String name,String detail){host.event(name,detail);}
     void prepare()throws Exception{
+        boolean[] outputs={false,false};
+        try{outputs=AppConfig.outputs(new File(Environment.getExternalStorageDirectory(),AppConfig.PATH));}
+        catch(IOException e){event("output_config_error",e.toString());}
+        setOutputs(outputs[0],outputs[1]);
         host.stage("Selecting memory map","Reading camera platform and pixel count");
         map=selectMap();
         host.stage("Preparing LUT",NAME);
@@ -55,6 +62,25 @@ final class LutCapture {
     static File userDirectory(){return new File(Environment.getExternalStorageDirectory(),LutFiles.DIRECTORY);}
     String lutName(){return lutName;}
     String lutId(){return lutId;}
+    /** Camera worker; a preference change cannot alter an in-flight shot. */
+    void setOutputs(boolean original,boolean raw)throws Exception{
+        if(original&&raw)throw new IllegalArgumentException("Choose one extra output format");
+        if(raw){
+            Class<?> type=Class.forName("com.sony.scalar.hardware.CameraSequence$DefaultDevelopFilter");
+            type.getMethod("setRawFileStoreEnabled",boolean.class);type.getMethod("isRawFileStoreEnabled");
+        }
+        saveOriginal=original;saveRaw=raw;
+    }
+    void armOutputs()throws Exception{
+        if(shotOriginal!=saveOriginal){
+            mappedOptions.getClass().getMethod("setOption",String.class,int.class).invoke(mappedOptions,"RECORD_COUNT",saveOriginal?2:1);
+            sequenceType.getMethod("setShutterSequenceCallback",Class.forName("com.sony.scalar.hardware.CameraSequence$ShutterSequenceCallback"),
+                Class.forName("com.sony.scalar.hardware.CameraSequence$Options")).invoke(sequence,rawListener,mappedOptions);
+            sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);
+        }
+        shotOriginal=saveOriginal;shotRaw=saveRaw;
+        event("shot_outputs","original_jpeg="+shotOriginal+" raw="+shotRaw+" records="+(shotOriginal?2:1));
+    }
     private long loadLut(LutFiles.Entry entry)throws Exception{
         if(entry.error.length()>0)throw new IOException(entry.error);
         synchronized(LutCacheFiles.LOCK){
@@ -205,19 +231,20 @@ final class LutCapture {
         Object options=optionsType.newInstance();
         optionsType.getMethod("setOption",String.class,String.class).invoke(options,"MEMORY_MAP_FILE",map.avPath());
         optionsType.getMethod("setOption",String.class,int.class).invoke(options,"EXPOSURE_COUNT",1);
-        optionsType.getMethod("setOption",String.class,int.class).invoke(options,"RECORD_COUNT",1);
+        optionsType.getMethod("setOption",String.class,int.class).invoke(options,"RECORD_COUNT",saveOriginal?2:1);
         optionsType.getMethod("setOption",String.class,boolean.class).invoke(options,"AUTO_RELEASE_LOCK_ENABLED",false);
         optionsType.getMethod("setOption",String.class,boolean.class).invoke(options,"INTERIM_PRE_REVIEW_ENABLED",true);
-        host.stage("Registering RAW map","Single exposure / single JPEG");
+        host.stage("Registering RAW map","Single exposure / "+(saveOriginal?"two JPEGs":saveRaw?"JPEG + RAW":"single JPEG"));
         event("map_register_begin","path="+map.avPath());
         sequenceType.getMethod("setShutterSequenceCallback",cb,optionsType).invoke(sequence,rawListener,options);
         event("map_register_done","");
         mappedOptions=options;
+        shotOriginal=saveOriginal;shotRaw=saveRaw;
         host.stage("Unlocking RAW capture","Configured release lock");
         event("configured_unlock_begin","");
         sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);
         event("configured_unlock_done","");
-        event("raw_registered","map_sha256="+map.entry.sha256+" exposure=1 record=1 auto_release_lock=false interim_preview=true");
+        event("raw_registered","map_sha256="+map.entry.sha256+" exposure=1 record="+(saveOriginal?2:1)+" auto_release_lock=false interim_preview=true");
     }
     private Object rawListener(final int shot)throws Exception{
         Class<?> cb=Class.forName("com.sony.scalar.hardware.CameraSequence$ShutterSequenceCallback");
@@ -253,15 +280,23 @@ final class LutCapture {
     boolean recoverable(){return recoverable;}
     String saveResult(){return saveResult;}
     Bitmap process(Object raw)throws Exception{
-        recoverable=false;
+        recoverable=false;saveResult="No store attempted";
         Object filter=null,image=null;Bitmap preview=null;
-        boolean rawTransferred=false,imageTransferred=false,storeStarted=false;
+        boolean rawTransferred=false,imageTransferred=false,storeStarted=false,originalStored=false;
+        String originalResult="";
         long begin=SystemClock.elapsedRealtime();
         try{
             host.stage("Developing","RAW to full-size image");
             filter=Class.forName("com.sony.scalar.hardware.CameraSequence$DefaultDevelopFilter").newInstance();
             if(!((Boolean)call(filter,"isSupported")))throw new IOException("Default develop unsupported");
-            filter.getClass().getMethod("setSource",rawType,boolean.class).invoke(filter,raw,false);
+            // RAW companion follows the original LUT Camera's develop-time path.
+            // A separate storeImage(RawData) after development can hang firmware.
+            if(shotRaw)rawTransferred=true;
+            filter.getClass().getMethod("setSource",rawType,boolean.class).invoke(filter,raw,shotRaw);
+            if(shotRaw){
+                filter.getClass().getMethod("setRawFileStoreEnabled",boolean.class).invoke(filter,true);
+                if(!((Boolean)call(filter,"isRawFileStoreEnabled")))throw new IOException("RAW file store was refused");
+            }
             if(!((Boolean)call(filter,"execute")))throw new IOException("Develop returned false");
             image=call(filter,"getOutput");if(image==null)throw new IOException("No developed image");
             call(filter,"release");filter=null;
@@ -269,6 +304,12 @@ final class LutCapture {
             int w=(Integer)call(image,"getWidth"),h=(Integer)call(image,"getHeight");
             if(w<=0||h<=0)throw new IOException("Invalid developed dimensions");
             event("developed","ms="+(SystemClock.elapsedRealtime()-begin)+" "+LutNative.deviceInfo(image));
+            if(shotOriginal){
+                host.stage("Saving original","Ungraded JPEG / first of two records");storeStarted=true;
+                try{store(image,imageType,"original",false);}
+                catch(Exception e){uncertainImage=image;imageTransferred=true;throw e;}
+                originalResult=saveResult;originalStored=true;storeStarted=false;
+            }
             float scale=Math.min(1f,Math.min(640f/w,480f/h));
             int reviewWidth=Math.max(1,Math.round(w*scale)),reviewHeight=Math.max(1,Math.round(h*scale));
             int[] colours=null;
@@ -277,8 +318,10 @@ final class LutCapture {
             host.stage("Applying LUT",lutName+" / full grid");long grade=SystemClock.elapsedRealtime();
             String stats=colours==null?LutNative.deviceLutCached(image,lut):LutNative.deviceLutArgb(image,lut,colours,reviewWidth,reviewHeight);
             event("lut_done","ms="+(SystemClock.elapsedRealtime()-grade)+" "+stats);
-            host.stage("Saving","One graded JPEG");storeStarted=true;imageTransferred=true;
-            store(image,imageType,"graded");
+            host.stage("Saving",shotRaw?"Graded JPEG + RAW":shotOriginal?"Graded JPEG / second record":"One graded JPEG");storeStarted=true;imageTransferred=true;
+            store(image,imageType,shotRaw?"graded_with_raw":"graded",true);
+            if(originalStored)saveResult="Original: "+originalResult+" / Graded: "+saveResult;
+            if(shotRaw)saveResult+=" / RAW companion requested (not independently verified)";
             if(colours!=null){
                 try{
                     preview=Bitmap.createBitmap(colours,reviewWidth,reviewHeight,Bitmap.Config.ARGB_8888);
@@ -288,10 +331,11 @@ final class LutCapture {
             Bitmap result=preview;preview=null;return result;
         }catch(Exception failure){
             event("processing_error",failure.toString());release(filter);filter=null;
-            if(!storeStarted){
+            if(!storeStarted&&(!shotOriginal||originalStored)&&(!rawTransferred||image!=null)){
                 host.stage("Saving fallback","Processing failed; see log");
-                if(image!=null){imageTransferred=true;store(image,imageType,"processing_error_fallback");}
-                else{rawTransferred=true;store(raw,rawType,"develop_error_fallback");}
+                if(image!=null){imageTransferred=true;store(image,imageType,"processing_error_fallback",true);}
+                else{rawTransferred=true;store(raw,rawType,"develop_error_fallback",true);}
+                if(originalStored)saveResult="Original: "+originalResult+" / Second record fallback: "+saveResult;
                 recoverable=true;
             }
             throw failure;
@@ -300,10 +344,10 @@ final class LutCapture {
             release(filter);if(!imageTransferred)release(image);if(!rawTransferred)release(raw);
         }
     }
-    private void store(Object image,Class<?> type,String role)throws Exception{
-        long start=SystemClock.elapsedRealtime();event("store_begin","role="+role+" release_source=true");
+    private void store(Object image,Class<?> type,String role,boolean releaseSource)throws Exception{
+        long start=SystemClock.elapsedRealtime();event("store_begin","role="+role+" release_source="+releaseSource);
         receipt.begin();saveResult="Store outcome uncertain; inspect native playback";
-        try{sequenceType.getMethod("storeImage",type,boolean.class).invoke(sequence,image,true);}
+        try{sequenceType.getMethod("storeImage",type,boolean.class).invoke(sequence,image,releaseSource);}
         catch(Exception e){receipt.uncertain();throw e;}
         event("store_return","role="+role+" ms="+(SystemClock.elapsedRealtime()-start)+" file_not_independently_verified=true");
         try{saveResult=receipt.confirm(2000);}catch(Exception e){saveResult="Store returned; file check unavailable: "+e.getMessage();}
@@ -316,6 +360,7 @@ final class LutCapture {
             try{sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);}catch(Exception e){event("unlock_error",e.toString());}
             release(sequence);sequence=null;rawListener=null;mappedOptions=null;
         }
+        release(uncertainImage);uncertainImage=null;
         try{write(original);if(!original.isEmpty())event("settings_restored",original.toString());}
         catch(Exception e){event("settings_restore_error",e.toString());}original.clear();
         if(lut!=0){LutNative.releaseDeviceLut(lut);lut=0;}

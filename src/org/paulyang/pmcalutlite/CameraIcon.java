@@ -23,7 +23,7 @@ final class CameraIcon extends Drawable {
         setBounds(0,0,24,24);
     }
     static int menu(int index){
-        if(index==4||index==5||index==6||index==SettingsMenu.LUT_CATEGORY)return LUT;if(index==7||index==17)return SAVE;
+        if(index==4||index==5||index==6||index==SettingsMenu.LUT_CATEGORY)return LUT;if(index==7||index==17||index==SettingsMenu.SAVE_ORIGINAL||index==SettingsMenu.SAVE_RAW)return SAVE;
         if(index==SettingsMenu.CAPTURE_CATEGORY)return APERTURE;
         if(index==SettingsMenu.MODE)return MODE;if(index==SettingsMenu.EXPOSURE)return APERTURE;
         if(index==SettingsMenu.ISO)return ISO;if(index==SettingsMenu.WB)return WB;

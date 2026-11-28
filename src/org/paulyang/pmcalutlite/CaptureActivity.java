@@ -21,6 +21,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private int menuPercent=AppConfig.DEFAULT,iconPercent=AppConfig.DEFAULT;
     private boolean finder;
     private boolean configLoaded,savingConfig,configSaveFailed;
+    private boolean saveOriginal,saveRaw,outputSaveFailed;
     private CameraSession session;
     private DisplaySession display;
     private LogWriter logs;
@@ -124,7 +125,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void output(float value,boolean evf){physicalAspect=value;finder=evf;viewfinder.finder(evf);review.aspect(value);layoutRail();}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME,false);record("session","version=0.1.34-readable android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version=0.1.35-output android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
         loadConfig();
     }
     private TextView text(int size){
@@ -162,17 +163,39 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         }
     }
     private void loadConfig(){configWorker.execute(new Runnable(){public void run(){
-        final int[] loaded={100,100,100};String failure=null;
-        try{for(int kind=0;kind<loaded.length;kind++)loaded[kind]=AppConfig.scale(configFile,kind);}catch(Exception e){failure=e.toString();}
+        final int[] loaded={100,100,100};final boolean[] outputs={false,false};String failure=null;
+        try{for(int kind=0;kind<loaded.length;kind++)loaded[kind]=AppConfig.scale(configFile,kind);
+            boolean[] saved=AppConfig.outputs(configFile);outputs[0]=saved[0];outputs[1]=saved[1];
+        }catch(Exception e){failure=e.toString();}
         final String error=failure;
         ui.post(new Runnable(){public void run(){
-            if(destroyed||closing)return;configLoaded=true;textPercent=loaded[0];menuPercent=loaded[1];iconPercent=loaded[2];layoutRail();configMenuState();
+            if(destroyed||closing)return;configLoaded=true;textPercent=loaded[0];menuPercent=loaded[1];iconPercent=loaded[2];saveOriginal=outputs[0];saveRaw=outputs[1];layoutRail();configMenuState();
             record("ui_config_load",error==null?"scales="+java.util.Arrays.toString(loaded):error);
             if(error!=null)Toast.makeText(CaptureActivity.this,"Could not read SD config; using default text size.",Toast.LENGTH_LONG).show();
         }});
     }});}
     private void configMenuState(){
-        if(settings!=null)settings.scales(textPercent,menuPercent,iconPercent,configLoaded,savingConfig,configSaveFailed);
+        if(settings!=null){settings.scales(textPercent,menuPercent,iconPercent,configLoaded,savingConfig,configSaveFailed);settings.outputs(saveOriginal,saveRaw,outputSaveFailed);}
+    }
+    private void toggleOutput(boolean raw){
+        if(!configLoaded||savingConfig||closing)return;
+        final boolean original=outputSaveFailed?saveOriginal:raw?false:!saveOriginal;
+        final boolean rawOutput=outputSaveFailed?saveRaw:raw?!saveRaw:false;
+        savingConfig=true;configMenuState();
+        session.outputs(original,rawOutput,new CameraSession.OutputChange(){public void done(final String error){ui.post(new Runnable(){public void run(){
+            if(destroyed)return;
+            if(error!=null){savingConfig=false;configMenuState();Toast.makeText(CaptureActivity.this,error,Toast.LENGTH_LONG).show();return;}
+            saveOriginal=original;saveRaw=rawOutput;configMenuState();
+            configWorker.execute(new Runnable(){public void run(){
+                String failure=null;try{AppConfig.saveOutputs(configFile,original,rawOutput);}catch(Exception e){failure=e.toString();}
+                final String failureText=failure;
+                ui.post(new Runnable(){public void run(){
+                    if(destroyed)return;savingConfig=false;outputSaveFailed=failureText!=null;configMenuState();
+                    record("output_config_save",failureText==null?"original_jpeg="+original+" raw="+rawOutput:failureText);
+                    if(failureText!=null)Toast.makeText(CaptureActivity.this,"Output setting applies now; SD save failed. Press either output toggle to retry.",Toast.LENGTH_LONG).show();
+                }});
+            }});
+        }});}});
     }
     private void changeTextSize(final int kind,int selectedPercent){
         if(!configLoaded||savingConfig||closing||!AppConfig.valid(selectedPercent))return;
@@ -325,6 +348,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 public void exit(){CaptureActivity.this.exit();}
                 public void refreshSettings(){session.inspectControl(-1);}
                 public void changeTextSize(int kind,int percent){CaptureActivity.this.changeTextSize(kind,percent);}
+                public void toggleOutput(boolean raw){CaptureActivity.this.toggleOutput(raw);}
                 public void editControl(String key){CaptureActivity.this.openControl(key);}
                 public void cancelCapture(){session.cancel();}
                 public void lutMenu(boolean cacheAll){openLuts(cacheAll);}

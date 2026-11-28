@@ -12,7 +12,7 @@ final class LutNative {
     static String deviceLutLoadInfo(long handle){return "{\"cache\":\"rebuilt\"}";}
     static void applyLutArgb(long handle,int[] pixels){if(!handles.containsKey(handle))throw new AssertionError("closed LUT");for(int i=0;i<pixels.length;i++)pixels[i]=0xff102030;}
     static String deviceInfo(Object image){return "synthetic buffer";}
-    static String deviceLutCached(Object image,long handle){if(fail)throw new IllegalStateException("grade failed");return "fixture";}
+    static String deviceLutCached(Object image,long handle){if(fail)throw new IllegalStateException("grade failed");((com.sony.scalar.graphics.OptimizedImage)image).graded=true;return "fixture";}
     static String deviceLutArgb(Object image,long handle,int[] colours,int width,int height){
         if(Bitmap.colourCreations!=0||colours.length!=width*height)throw new AssertionError("bitmap before grading or wrong geometry");
         lastColours=colours;deviceLutCached(image,handle);

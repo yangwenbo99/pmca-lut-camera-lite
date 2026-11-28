@@ -97,7 +97,13 @@ public final class StartupTest {
         CameraSequence.ShutterSequenceCallback oldCallback=CameraSequence.latest.callback;CameraSequence.Options mapped=CameraSequence.latest.mapped;
         capture.rearm(2);check(CameraSequence.latest.registrations==3&&CameraSequence.latest.unlocks==3&&CameraSequence.latest.mapped==mapped);
         oldCallback.onShutterSequence(new CameraSequence.RawData());CameraSequence.latest.callback.onShutterSequence(new CameraSequence.RawData());
-        check(rawShots.equals(Arrays.asList(1,2)));capture.close();
+        check(rawShots.equals(Arrays.asList(1,2)));
+        capture.setOutputs(true,false);capture.armOutputs();check(mapped.values.get("RECORD_COUNT").equals(2));
+        CameraSequence.ShutterSequenceCallback pairedCallback=CameraSequence.latest.callback;
+        capture.armOutputs();check(CameraSequence.latest.callback==pairedCallback);
+        capture.setOutputs(false,true);capture.armOutputs();check(mapped.values.get("RECORD_COUNT").equals(1));
+        capture.rearm(3);check(CameraSequence.latest.mapped.values.get("RECORD_COUNT").equals(1));
+        capture.setOutputs(false,false);capture.close();
         capture.configure(ex,camera,false);capture.register(false);
         check(Boolean.TRUE.equals(CameraSequence.latest.defaults.values.get("AUTO_RELEASE_LOCK_ENABLED")));
         check(CameraSequence.latest.defaults.values.size()==1);capture.close();

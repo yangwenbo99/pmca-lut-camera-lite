@@ -42,6 +42,7 @@ public final class LutCaptureTest {
             capture.close();capture.close();check(sequence.releases==1);
         }
         Bitmap.beforeCreateFromColours=null;Bitmap.failFromColours=0;
+        outputModes();
         Camera camera=new Camera();camera.actual.set("untouched","keep");LutCapture capture=pipeline(new CameraSequence(),camera);
         Method write=LutCapture.class.getDeclaredMethod("write",Map.class);write.setAccessible(true);
         Map<String,String> patch=new LinkedHashMap<String,String>();patch.put("drive-mode","single");write.invoke(capture,patch);
@@ -56,5 +57,39 @@ public final class LutCaptureTest {
         check(camera.last.get("isEmptyParameters")==null&&"keep".equals(camera.last.get("untouched"))&&"jpeg".equals(camera.actual.get("storage-fmt")));
         capture.close();check("burst".equals(camera.actual.get("drive-mode"))&&"rawjpeg".equals(camera.last.get("storage-fmt"))&&"keep".equals(camera.last.get("untouched")));
         System.out.println("PASS actual pipeline: numeric ARGB bitmap after store return, preview allocation failures do not repeat save, thumbnail ownership, grade/develop fallback, uncertain-store no retry, legacy partial and modern full settings/restore");
+    }
+    static void outputModes()throws Exception{
+        for(boolean original:new boolean[]{false,true})for(int failure=0;failure<5;failure++){
+            CameraSequence sequence=new CameraSequence();CameraSequence.RawData raw=new CameraSequence.RawData();
+            LutCapture capture=pipeline(sequence,new Camera());
+            field(capture,"shotOriginal",original);field(capture,"shotRaw",!original);
+            sequence.failStoreAt=failure==1?1:failure==2?2:0;
+            LutNative.fail=failure==3;CameraSequence.DefaultDevelopFilter.fail=failure==4;Bitmap.colourCreations=0;
+            boolean failed=false;Bitmap result=null;
+            try{result=capture.process(raw);}catch(Exception expected){failed=true;}
+            check(failed==(failure==1||(failure==2&&original)||failure>=3));
+            check(sequence.rawStores==0&&raw.releases==1);
+            if(failure==0||(!original&&failure==2)){
+                check(sequence.saved.equals(original?Arrays.asList("original:retain","graded:release"):Arrays.asList("graded+raw:release")));
+                check(result!=null);result.recycle();
+            }
+            if(failure==1)check(sequence.stores==1&&!capture.recoverable());
+            if(failure==2&&original)check(sequence.stores==2&&!capture.recoverable());
+            if(failure==3){
+                check(capture.recoverable()&&sequence.stores==(original?2:1));
+                check(sequence.saved.get(sequence.saved.size()-1).equals(original?"original:release":"original+raw:release"));
+            }
+            if(failure==4)check(sequence.stores==0&&!capture.recoverable());
+            OptimizedImage image=CameraSequence.DefaultDevelopFilter.output;
+            if(failure==1&&original){check(image.releases==0);capture.close();check(image.releases==1);} // Retained until sequence teardown.
+            else capture.close();
+        }
+        LutNative.fail=false;CameraSequence.DefaultDevelopFilter.fail=false;
+        CameraSequence sequence=new CameraSequence();LutCapture capture=pipeline(sequence,new Camera());
+        field(capture,"shotRaw",true);CameraSequence.DefaultDevelopFilter.refuseRaw=true;
+        CameraSequence.RawData raw=new CameraSequence.RawData();
+        try{capture.process(raw);throw new AssertionError();}catch(Exception expected){}
+        check(raw.releases==1&&sequence.stores==0&&!capture.recoverable());CameraSequence.DefaultDevelopFilter.refuseRaw=false;capture.close();
+        System.out.println("PASS output modes: original-before-LUT, two-record drain on grade failure, RAW attached to single JPEG store, ownership and uncertain-store no retry");
     }
 }

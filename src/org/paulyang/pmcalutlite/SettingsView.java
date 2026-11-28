@@ -15,7 +15,7 @@ import android.widget.TextView;
 
 /** Same fixed rows, text sizes and controller for widgets and direct Canvas. */
 final class SettingsView extends LinearLayout {
-    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void event(String name,String value);}
+    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void toggleOutput(boolean raw);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void event(String name,String value);}
     private static final String HELP="Wheel/up/down: select   Left/right: page   OK: open";
     private final Host host;
     private final SettingsMenu menu=new SettingsMenu();
@@ -59,6 +59,7 @@ final class SettingsView extends LinearLayout {
         if(changed){for(CameraIcon icon:this.icons)icon.size(AppConfig.pixels(24,icons));buildRows();UiText.scale(this,menus);}
         if(getVisibility()==VISIBLE)refresh(-1,-1);
     }
+    void outputs(boolean original,boolean raw,boolean failed){menu.outputs(original,raw,failed);if(getVisibility()==VISIBLE)refresh(-1,-1);}
     void geometry(float aspect,String description){
         pixelAspect=aspect;menu.geometry(description);
         for(CameraIcon icon:icons)icon.pixelAspect(aspect);
@@ -112,6 +113,10 @@ final class SettingsView extends LinearLayout {
         if(id==SettingsMenu.DISPLAY){message.setText("Pixel aspect: physical width/height of one UI pixel.");refresh(-1,-1);return;}
         String control=SettingsMenu.control(id);if(control!=null){host.editControl(control);return;}
         switch(id){
+            case 7:message.setText("Use Save original JPEG or Save RAW below; both Off saves graded JPEG only.");break;
+            case SettingsMenu.SAVE_ORIGINAL:case SettingsMenu.SAVE_RAW:
+                if(menu.canChooseSize())host.toggleOutput(id==SettingsMenu.SAVE_RAW);
+                else message.setText("Wait for the SD config operation to finish.");break;
             case 4:case 5:host.lutMenu(id==5);return;
             case 15:host.refreshSettings();message.setText("Guidelines follow the native camera's grid setting. DISP hides or shows overlays.");break;
             case SettingsMenu.RENDERER:
