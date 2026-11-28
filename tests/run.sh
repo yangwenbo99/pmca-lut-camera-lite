@@ -19,11 +19,12 @@ java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.GalleryGridTest
 mkdir -p "$build/gallery-tests"
 android_jar="${ANDROID_SDK:-vendor/toolchains/android-sdk}/platforms/android-36/android.jar"
 find "$tests/gallery" -name '*.java' | sort > "$build/gallery-tests.txt"
-javac --release 7 -Xlint:-options -cp "$android_jar" -d "$build/gallery-tests" @"$build/gallery-tests.txt" "$src/GalleryLoader.java" "$src/GalleryGrid.java" "$src/GalleryIndex.java" "$src/GalleryRegion.java" "$src/GalleryView.java" "$src/GalleryFiles.java" "$src/GalleryTransform.java" "$src/ReviewFit.java" "$src/MenuKeys.java" "$build/generated/JpegPreview.java" "$tests/JpegPreviewTest.java"
+javac --release 7 -Xlint:-options -cp "$android_jar" -d "$build/gallery-tests" @"$build/gallery-tests.txt" "$src/GalleryLoader.java" "$src/GalleryGrid.java" "$src/GalleryIndex.java" "$src/GalleryRegion.java" "$src/GalleryView.java" "$src/GalleryFiles.java" "$src/GalleryTransform.java" "$src/ReviewFit.java" "$src/MenuKeys.java" "$src/NativeBindings.java" "$build/generated/JpegPreview.java" "$tests/JpegPreviewTest.java"
 java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryIndexTest "$build/gallery-index-test"
 java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryLoaderTest "$build/gallery-loader-test"
 java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryViewTest "$build/gallery-view-test"
 java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryGridWorkerTest "$build/gallery-grid-test"
+java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryKeysTest "$build/gallery-keys-test"
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/AppConfig.java" "$src/SettingsMenu.java" "$src/ControlPanel.java" "$src/MenuKeys.java" "$src/MenuTiming.java" "$src/CameraSettings.java" "$src/NativeBindings.java" "$src/ScreenGeometry.java" "$tests/MenuTest.java" "$tests/CameraSettingsTest.java" "$tests/ScreenGeometryTest.java"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.MenuTest
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.CameraSettingsTest

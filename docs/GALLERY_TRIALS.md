@@ -1,14 +1,14 @@
-# Gallery comparison — 0.1.40-gallery-grid
+# Gallery comparison — 0.1.41-gallery-keys
 
-Two APKs, both versionCode **41**, package `org.paulyang.pmcalutlite`, and the
+Two APKs, both versionCode **42**, package `org.paulyang.pmcalutlite`, and the
 existing development signing identity. Install either as an update, in either
 order; they replace one another and share the SD preferences. No uninstall is
 needed. The version name and source manifest identify the strategy.
 
 | APK suffix | Preview source | Camera lifecycle |
 | --- | --- | --- |
-| `gallery-grid-sony` | `AvindexGraphics.getScreenNail()` using the catalog's image ID for fit and grid; full-JPEG regions when zoomed | Release capture completely, open a camera-free gallery Activity; return waits for the decoder to finish, then starts capture again |
-| `gallery-grid-embedded` | JPEG's MPF preview, or a bounded sampled decode of the main JPEG for fit and grid; full-JPEG regions when zoomed | Keep the existing camera session open, block shooting while browsing, restore shooting on close |
+| `gallery-keys-sony` | `AvindexGraphics.getScreenNail()` using the catalog's image ID for fit and grid; full-JPEG regions when zoomed | Release capture completely, open a camera-free gallery Activity; return waits for the decoder to finish, then starts capture again |
+| `gallery-keys-embedded` | JPEG's MPF preview, or a bounded sampled decode of the main JPEG for fit and grid; full-JPEG regions when zoomed | Keep the existing camera session open, block shooting while browsing, restore shooting on close |
 
 The **Sony fit/grid views have no file-preview fallback**, so success/failure actually
 tests the Sony API. Both variants use Android's `BitmapRegionDecoder` on the full
@@ -49,8 +49,15 @@ API reference: [Sony image columns](https://github.com/ma1co/OpenMemories-Framew
 
 - From capture: **PLAY**, or **MENU → LUT & output → Review / gallery**.
   Gallery entry is accepted by the camera worker only when idle.
-- At fit: **wheel or arrows** browse previous/next photographs, stopping at ends.
-- **A7 II AF/MF–AEL button** toggles grid/single-photo view. The existing physical
+- At fit: **Left / counter-clockwise** goes to older photographs, and **Right /
+  clockwise** goes to newer ones, stopping at the ends. Up follows Left; Down
+  follows Right except for the 5R grid shortcut. Touch Previous/swipe right goes
+  older; Next/swipe left goes newer. This reverses the earlier single-photo order;
+  grid movement remains spatial and zoom arrows still pan.
+- **A7 II C3** enters zoom from fit, or opens the selected photo from the grid.
+  While zoomed, **C3 and AF/MF–AEL** each zoom out one step (divide by 1.25),
+  returning to fit at 1×. Use the wheel to zoom further in.
+- Outside zoom, **A7 II AF/MF–AEL button** toggles grid/single-photo view. The existing physical
   combined-button code 638 and AEL/AF-MF aliases 532/533 are accepted in the gallery.
 - **5R Down** opens the grid from fit view. In the grid, Down moves one row down;
   while zoomed, it continues to pan. These physical mappings need camera confirmation.
@@ -61,11 +68,18 @@ API reference: [Sony image columns](https://github.com/ma1co/OpenMemories-Framew
   stops at the catalog ends; the last page may contain fewer than nine photos.
 - **OK** enters zoom at approximately 2× fit. While zoomed, **wheel** changes
   magnification from 1× to 32× fit and **arrows** pan. **OK** returns to fit.
-- **MENU, PLAY, Back or half-press** returns to shooting. The exit shutter gesture
+- **MENU while zoomed returns to fit**, cancelling pending detail reads. Holding
+  that press must not then exit the gallery; a new MENU press at fit/grid returns
+  to shooting. C3 and grid-key repeats/releases are also consumed across mode changes.
+- **PLAY, Back or half-press** returns to shooting from any gallery mode. The exit shutter gesture
   is consumed until release; it must not also take a photograph.
 - Touch: Previous, Zoom/Fit (Open in grid), Grid/Photo, Next, Retry and Back. Tap the image to toggle zoom;
   swipe to browse at fit, or pan in zoom mode.
 - In the LUT sample preview, PLAY on 5R retains its existing comparison function.
+
+C3 uses the public `ISV_KEY_CUSTOM3` code 659 from
+[ScalarInput declarations](https://github.com/ma1co/OpenMemories-Framework/blob/f8df3504d8684433a331ee869e64f67cc8be9730/stubs/src/main/jasmin/com/sony/scalar/sysutil/ScalarInput.j).
+Gallery shortcuts are intercepted before capture/menu routing in both APKs.
 
 At fit, the footer names the actual preview source and decoded dimensions. When
 zoomed, it reports full-JPEG dimensions and detail sampling: **detail 1:1** means
@@ -152,6 +166,9 @@ and dimensions shown. Enter the grid with the physical shortcut and the touch
 button. Compare first-page population, wheel/arrow responsiveness while cells
 load, opening a photo, and returning to a cached page. Try rapid page changes,
 the partly filled last page, and half-press while thumbnails are loading.
+Check that Left/counter-clockwise selects older photos at fit. On A7 II, try C3
+to enter zoom, then C3 and AF/MF–AEL to reduce it. Hold MENU while detail is loading:
+it should stop at fit until release, with no camera handoff.
 Then browse single photos, zoom with the wheel until **detail 1:1**
 appears, check fine text/texture, and pan to all edges. Check that detail stays
 aligned with the preview on portrait images and that rapid panning settles on
@@ -185,8 +202,8 @@ GALLERY_MODE=embedded bash build.sh --release
 Default is `embedded`. Build the variants sequentially because the existing native
 build directories are shared. Generated `GalleryBuild.java`, APK version name and
 `SOURCES.json` all derive from the validated mode. APK filenames are
-`dist/PMCALutCameraLite-0.1.40-gallery-grid-sony.apk` and
-`dist/PMCALutCameraLite-0.1.40-gallery-grid-embedded.apk`.
+`dist/PMCALutCameraLite-0.1.41-gallery-keys-sony.apk` and
+`dist/PMCALutCameraLite-0.1.41-gallery-keys-embedded.apk`.
 
 Host tests cover MPF bounds/bytes, both TIFF byte orders, all EXIF orientation
 values, missing MPF, DCF ordering/path boundaries, zoom/pan geometry, physical pixel
@@ -199,6 +216,9 @@ and held-key isolation, the actual worker's selected-first/visible-only loading,
 failed-cell retry, cache reuse/eviction, rendered selection, stale-page disposal
 and close/drain ordering. Both preview loaders are checked against the smaller
 thumbnail decode cap. Actual thumbnail quality, speed and keys need camera tests.
+Binding tests exercise physical/Android arrow codes, rotary pulses/MULTIPLE,
+touch directions, contextual C3/AEL aliases, MENU-to-fit during an active detail
+read, simultaneous/held-key releases, and half-press return to capture.
 Detail tests cover all eight EXIF crop mappings, fractional/edge bounds, source-pixel
 sampling and memory caps. Android test doubles exercise the actual loader's
 region-only decode and cleanup on decode/rotation failures, plus the actual

@@ -24,7 +24,7 @@ final class GalleryView extends LinearLayout {
     private final LinkedHashMap<Integer,Bitmap> thumbnails=new LinkedHashMap<Integer,Bitmap>(GalleryGrid.CACHE,0.75f,true);
     private Bitmap image;
     private GalleryLoader.Detail detail;
-    private int selected,request,gridHeld,gridLoggedPage=-1;
+    private int selected,request,shortcutHeld,gridLoggedPage=-1;
     private long gridAt;
     private boolean reading,closed,zooming,started,detailPending,grid;
     private float pixelAspect=1;
@@ -36,10 +36,10 @@ final class GalleryView extends LinearLayout {
         picture=new Picture(context,percent);addView(picture,new LayoutParams(-1,0,1));
         message=text(14);message.setMaxLines(2);addView(message,new LayoutParams(-1,42));
         LinearLayout buttons=new LinearLayout(context);addView(buttons,new LayoutParams(-1,44));
-        button(buttons,"Previous",new OnClickListener(){public void onClick(View v){browse(grid?-GalleryGrid.PAGE:-1);}});
+        button(buttons,"Previous",new OnClickListener(){public void onClick(View v){browse(grid?-GalleryGrid.PAGE:1);}});
         zoomButton=button(buttons,"Zoom",new OnClickListener(){public void onClick(View v){if(grid)toggleGrid();else toggleZoom();}});
         gridButton=button(buttons,"Grid",new OnClickListener(){public void onClick(View v){toggleGrid();}});
-        button(buttons,"Next",new OnClickListener(){public void onClick(View v){browse(grid?GalleryGrid.PAGE:1);}});
+        button(buttons,"Next",new OnClickListener(){public void onClick(View v){browse(grid?GalleryGrid.PAGE:-1);}});
         button(buttons,"Retry",new OnClickListener(){public void onClick(View v){
             if(grid){Bitmap old=thumbnails.remove(selected);if(old!=null)old.recycle();gridLoggedPage=-1;gridAt=SystemClock.elapsedRealtime();picture.invalidate();schedule();}
             else if(zooming&&image!=null)changed();else request();
@@ -64,9 +64,18 @@ final class GalleryView extends LinearLayout {
     }
     void geometry(float value){pixelAspect=value;changed();}
     boolean key(int physical,int action,int repeat,boolean legacy){
-        if(physical==gridHeld&&gridHeld!=0){if(action==1)gridHeld=0;return true;}
-        if(!GalleryGrid.shortcut(physical,legacy,grid,zooming))return false;
-        if(action==0&&repeat==0){gridHeld=physical;toggleGrid();}return true;
+        int bit=physical==659?1:physical==638?2:physical==532?4:physical==533?8:physical==514||physical==82?16:physical==108?32:0;
+        if((shortcutHeld&bit)!=0){if(action==1)shortcutHeld&=~bit;return true;}
+        boolean c3=!legacy&&physical==659,menu=physical==514||physical==82;
+        if(!(menu&&zooming)&&!c3&&!GalleryGrid.shortcut(physical,legacy,grid,zooming))return false;
+        if(action==0&&repeat==0){
+            shortcutHeld|=bit;
+            if(menu)toggleZoom();
+            else if(zooming){transform.zoom(-1);if(transform.zoom==1)toggleZoom();else changed();}
+            else if(c3){if(grid)toggleGrid();else toggleZoom();}
+            else toggleGrid();
+        }
+        return true;
     }
     private void toggleGrid(){
         if(closed||files.isEmpty())return;
@@ -85,7 +94,7 @@ final class GalleryView extends LinearLayout {
             else if(action==MenuKeys.LEFT)transform.pan(-count,0);else if(action==MenuKeys.RIGHT)transform.pan(count,0);
             else if(action==MenuKeys.UP)transform.pan(0,-count);else if(action==MenuKeys.DOWN)transform.pan(0,count);
             changed();
-        }else if(action==MenuKeys.LEFT||action==MenuKeys.UP)browse(-count);else if(action==MenuKeys.RIGHT||action==MenuKeys.DOWN)browse(count);
+        }else if(action==MenuKeys.LEFT||action==MenuKeys.UP)browse(count);else if(action==MenuKeys.RIGHT||action==MenuKeys.DOWN)browse(-count);
     }
     private void toggleZoom(){
         if(image==null||closed)return;zooming=!zooming;transform.reset();if(zooming)transform.zoom(3);changed();
@@ -189,7 +198,7 @@ final class GalleryView extends LinearLayout {
     private void help(){
         zoomButton.setText(zooming?"Fit":"Zoom");
         message.setText((detailStatus.length()>0?detailStatus:source+" / "+(image==null?"":image.getWidth()+"x"+image.getHeight()))+" / "+String.format(Locale.US,"%.2fx",transform.zoom)+" fit\n"+
-            (zooming?"Wheel: zoom / arrows: pan / OK: fit / half-press: capture":"Wheel/arrows: browse / OK: zoom / half-press: capture"));
+            (zooming?"Wheel: zoom / arrows: pan / MENU or OK: fit":"Left: older / Right: newer / OK: zoom / half-press: capture"));
     }
     /** Drains the active native read before a Sony-mode return can reopen CameraEx. */
     void dispose(final Runnable done){
@@ -239,7 +248,7 @@ final class GalleryView extends LinearLayout {
                 }
                 else if(Math.abs(dx)<12&&Math.abs(dy)<12)toggleZoom();
                 else if(zooming){transform.pan(dx>12?-1:dx< -12?1:0,dy>12?-1:dy< -12?1:0);changed();}
-                else if(Math.abs(dx)>24)browse(dx>0?-1:1);
+                else if(Math.abs(dx)>24)browse(dx>0?1:-1);
                 return true;
             }
             return true;
