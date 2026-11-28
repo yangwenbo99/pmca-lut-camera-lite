@@ -31,6 +31,7 @@ final class CameraSession {
         void focusHold(boolean active);
     }
     private interface Operation {void run()throws Exception;}
+    interface LutTask {void run(LutCapture capture)throws Exception;void done(String error);}
     private interface Callback {void call(Object[] args)throws Exception;}
     private final Context context;
     private final Listener listener;
@@ -43,6 +44,7 @@ final class CameraSession {
     private volatile int readyGeneration;
     private boolean preparing,prepared,opened,focusHeld,waitingPreview,automaticPreview;
     private boolean waitingRearm;
+    private boolean lutBusy;
     private int rearmShot;
     private Object shutterCallback,previewCallback;
     private final CameraSettingsReader settingsReader=new CameraSettingsReader();
@@ -148,7 +150,7 @@ final class CameraSession {
     void open(final SurfaceHolder holder){submit("open",new Operation(){public void run()throws Exception{
         if(!prepared||opened||closing)return;opened=true;
         try{
-            stage("Opening camera","Original-colour live view / "+LutCapture.NAME);
+            stage("Opening camera","Original-colour live view / "+pipeline.lutName());
             Class<?> type=Class.forName("com.sony.scalar.hardware.CameraEx"),optionsType=Class.forName("com.sony.scalar.hardware.CameraEx$OpenOptions");
             Object options=optionsType.newInstance();
             // API 0/1 follows Capture Test 0.4; newer APIs retain explicit preview.
@@ -259,7 +261,7 @@ final class CameraSession {
     private void ready(){
         attempt.ready();readyGeneration++;inputInitialized=true;readyForInput=true;
         if(controls!=null)try{controls.flush();}catch(Exception e){event("control_flush_error",cause(e).toString());listener.controlHint("Control readback: "+cause(e).getMessage());}
-        stage("Ready",previousResult.length()>0?previousResult+" / next "+(attempt.shot()+1):LutCapture.NAME+" / shot "+(attempt.shot()+1)+" / original-colour preview");event("ready","next_shot="+(attempt.shot()+1));
+        stage("Ready",pipeline.lutName()+" / "+(previousResult.length()>0?previousResult+" / next "+(attempt.shot()+1):"shot "+(attempt.shot()+1)+" / original-colour preview"));event("ready","next_shot="+(attempt.shot()+1));
         if(!settingsPolling){settingsPolling=true;work.post(settingsPoll);}
     }
     private final Runnable settingsPoll=new Runnable(){public void run(){
@@ -488,8 +490,23 @@ final class CameraSession {
     void dismissEditor(final int token){submit("edit_cancel",new Operation(){public void run(){
         if(controls!=null)try{controls.dismiss(token);}catch(Exception e){controls.editorFailed(e);}
     }});}
+    void lutTask(final LutTask task){
+        if(closing||released){task.done("Camera session is closed.");return;}
+        submit("lut_task",new Operation(){public void run(){
+        if(closing||!readyForInput||!attempt.available()||lutBusy){task.done("Camera is busy; try again when ready.");return;}
+        lutBusy=true;readyForInput=false;readyGeneration++;publishViewfinder();stage("LUT operation","Preparing on processing worker");
+        processing.post(new Runnable(){public void run(){
+            String failure=null;
+            try{task.run(pipeline);}catch(Throwable e){failure=cause(e).toString();event("lut_task_error",failure);}
+            final String error=failure;
+            submit("lut_complete",new Operation(){public void run()throws Exception{
+                lutBusy=false;task.done(error);
+                if(closing)attempt.close();else ready();
+            }});
+        }});
+    }});}
     void close(){closing=true;readyForInput=false;submit("close",new Operation(){public void run()throws Exception{
-        event("close_request","pending="+attempt.pending());attempt.close();
+        event("close_request","pending="+attempt.pending()+" lut_busy="+lutBusy);if(!lutBusy)attempt.close();
     }});}
     boolean released(){return released;}
     private void releaseCamera(){

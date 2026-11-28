@@ -27,6 +27,9 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private FrameLayout root;
     private SettingsView settings;
     private ControlEditorView editor;
+    private LutView luts;
+    private volatile int lutGeneration;
+    private int lutShortcutHeld;
     private int controlGeneration;
     private int unhandledKeyLogs;
     private boolean controlActive,controlReturnMenu,overlaysVisible=true;
@@ -55,6 +58,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     @Override public void onCreate(Bundle saved){super.onCreate(saved);
         sessionId=java.util.UUID.randomUUID().toString();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().setFormat(android.graphics.PixelFormat.RGBA_8888);
         journal=new Journal(new File(Environment.getExternalStorageDirectory(),"LUTLITE/DIAG"));logs=new LogWriter(journal);
         configFile=new File(Environment.getExternalStorageDirectory(),AppConfig.PATH);
         root=new FrameLayout(this);surface=new SurfaceView(this);
@@ -99,7 +103,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             }});}
             public void image(final Bitmap bitmap){ui.post(new Runnable(){public void run(){
                 if(destroyed||!active||closing){bitmap.recycle();return;}
-                clearImage();image=bitmap;review.setImageBitmap(bitmap);review.setVisibility(View.VISIBLE);overlayVisibility();
+                clearImage();image=bitmap;review.setImageBitmap(bitmap);review.setVisibility(View.VISIBLE);imageDisplay();overlayVisibility();
             }});}
             public void prepared(){ui.post(new Runnable(){public void run(){if(destroyed||closing)return;cameraSetupReady=true;menuCacheState();openIfReady();}});}
             public void graphics(){ui.post(new Runnable(){public void run(){if(active&&!destroyed&&displayReady)display.show();}});}
@@ -118,7 +122,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void aspect(float value){physicalAspect=value;review.aspect(value);layoutRail();}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME,false);record("session","version=0.1.31-liveview2 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version=0.1.33-preview2 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
         loadConfig();
     }
     private TextView text(int size){
@@ -146,6 +150,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         iconRail.pixelAspect(iconPixelAspect);
         viewfinder.pixelAspect(iconPixelAspect);
         if(editor!=null)editor.geometry(previewAspect,iconPixelAspect);
+        if(luts!=null)luts.geometry(iconPixelAspect);
         String info=ScreenGeometry.describe(cameraModel,legacyLayout,physicalAspect,screen.getWidth(),screen.getHeight());
         if(!info.equals(geometryInfo)){
             geometryInfo=info;record("screen_geometry",info);
@@ -186,6 +191,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         if(settings!=null)settings.stage(name);
         readout.idle(ready&&!closing);
         iconRail.idle(ready&&!closing);
+        if(ready)imageDisplay(); // Camera preview restart may reset the graphics plane.
         ui.removeCallbacks(tick);tick.run();
     }
     private boolean timed(){return !stage.equals("Ready")&&!stage.equals("Complete")&&!stage.equals("Camera closed")&&!stage.equals("Error")&&!stage.equals("Processing failed")&&!stage.equals("Capture ended");}
@@ -217,10 +223,65 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             });
         }});}});
     }
-    private void clearImage(){review.setImageBitmap(null);if(image!=null){image.recycle();image=null;}}
+    private void imageDisplay(){if(display!=null)display.image(image!=null||(lutOpen()&&luts.hasPreview()));}
+    private void clearImage(){review.setImageBitmap(null);if(image!=null){image.recycle();image=null;}imageDisplay();}
     private void showViewfinder(){clearImage();review.setVisibility(View.INVISIBLE);overlayVisibility();}
-    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!controlActive?View.VISIBLE:View.INVISIBLE);}
+    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!lutOpen()&&!controlActive?View.VISIBLE:View.INVISIBLE);}
     private boolean menuOpen(){return settings!=null&&settings.getVisibility()==View.VISIBLE;}
+    private boolean lutOpen(){return luts!=null&&luts.getVisibility()==View.VISIBLE;}
+    private void openLuts(boolean cacheAll){
+        if(closing)return;
+        if(luts==null){
+            luts=new LutView(this,new LutView.Host(){
+                public void action(int command,LutFiles.Entry entry){lutAction(command,entry);}
+                public void cancelPreview(){lutGeneration++;imageDisplay();}
+                public void close(){leaveLuts();}
+            });root.addView(luts,new FrameLayout.LayoutParams(-1,-1));
+        }
+        lutGeneration++;settings.setVisibility(View.INVISIBLE);showViewfinder();luts.open(legacyLayout,iconPixelAspect);overlayVisibility();
+        lutAction(cacheAll?LutMenu.ALL:LutMenu.RESCAN,null);
+    }
+    private void leaveLuts(){
+        lutGeneration++;if(luts!=null)luts.hide();imageDisplay();if(settings!=null)settings.resumeMenu();overlayVisibility();
+    }
+    private void lutStatus(final int generation,final String text,final boolean busy){ui.post(new Runnable(){public void run(){
+        if(!destroyed&&!closing&&generation==lutGeneration&&lutOpen())luts.status(text,busy);
+    }});}
+    private void lutAction(final int command,final LutFiles.Entry entry){
+        if(!lutOpen()||closing)return;
+        final int generation=lutGeneration;luts.status("Working...",true);
+        session.lutTask(new CameraSession.LutTask(){
+            java.util.List<LutFiles.Entry> entries;
+            Bitmap[] pictures;
+            String result="",selected;
+            public void run(LutCapture capture)throws Exception{
+                if(generation!=lutGeneration)return;
+                selected=capture.lutId();
+                if(command==LutMenu.SELECT){result=capture.selectLut(entry,true);selected=capture.lutId();}
+                else if(command==LutMenu.GENERATE)result=capture.generateLut(entry);
+                else if(command==LutMenu.PREVIEW){pictures=capture.previewLut(entry);result="Preview: "+entry.label();}
+                else if(command==LutMenu.CLEAR){int count=LutCacheFiles.clear(CaptureActivity.this);result="Cleared "+count+" cache entries; active look retained.";}
+                else{
+                    entries=LutFiles.scan(LutCapture.userDirectory());
+                    if(command==LutMenu.ALL){
+                        result=capture.cacheAll(entries,new LutCapture.CacheProgress(){public boolean next(int index,int total,String name){
+                            if(generation!=lutGeneration)return false;
+                            lutStatus(generation,"Caching "+index+" / "+total+": "+name,true);return true;
+                        }});
+                    }else result=(entries.size()-1)+" SD LUTs / OK: select / MENU: back";
+                }
+            }
+            public void done(final String error){ui.post(new Runnable(){public void run(){
+                if(destroyed||closing||!active||generation!=lutGeneration||!lutOpen()){
+                    if(pictures!=null)for(Bitmap bitmap:pictures)bitmap.recycle();return;
+                }
+                if(entries!=null)luts.scanned(entries,selected);else if(selected!=null)luts.active(selected);
+                luts.status(error==null?result:error,false);
+                if(pictures!=null){luts.preview(pictures,entry);imageDisplay();}
+                record("lut_operation","command="+command+" "+(error==null?result:error));
+            }});}
+        });
+    }
     private void openControl(String key){
         controlReturnMenu=menuOpen()&&!"magnifier".equals(key);controlActive=true;controlGeneration++;
         if(settings!=null)settings.setVisibility(View.INVISIBLE);ensureEditor();editor.pending();editor.setVisibility(View.VISIBLE);
@@ -248,6 +309,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private int menuTraceRemaining;
     private void openMenu(){
         if(closing||!active)return;
+        lutGeneration++;if(luts!=null)luts.hide();imageDisplay();
         session.menuState(true);
         session.dismissEditor(controlGeneration++);controlActive=false;controlReturnMenu=false;if(editor!=null)editor.setVisibility(View.GONE);
         menuTraceRemaining=48;
@@ -260,6 +322,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 public void changeTextSize(int percent){CaptureActivity.this.changeTextSize(percent);}
                 public void editControl(String key){CaptureActivity.this.openControl(key);}
                 public void cancelCapture(){session.cancel();}
+                public void lutMenu(boolean cacheAll){openLuts(cacheAll);}
                 public void event(String name,String value){record(name,value);}
             });
             root.addView(settings,new FrameLayout.LayoutParams(-1,-1));
@@ -268,6 +331,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         configMenuState();settings.snapshot(cameraSettings);settings.stage(stage);settings.showMenu();overlayVisibility();
     }
     private void closeMenu(){
+        lutGeneration++;if(luts!=null)luts.hide();imageDisplay();
         session.menuState(false);
         session.dismissEditor(controlGeneration++);controlActive=false;controlReturnMenu=false;
         if(editor!=null)editor.setVisibility(View.GONE);if(settings!=null)settings.hideMenu();
@@ -279,7 +343,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         menuCacheState();record("cache_clear_requested","");
         new Thread(new Runnable(){public void run(){
             String result;
-            try{int count=LutCacheFiles.clear(CaptureActivity.this);result="Caches cleared ("+count+"). Rebuilt on next launch.";record("cache_clear_done","entries="+count);}
+            try{int count=LutCacheFiles.clear(CaptureActivity.this);result="Caches cleared ("+count+"). Rebuilt when needed; active look retained.";record("cache_clear_done","entries="+count);}
             catch(Exception e){result="Could not clear all caches: "+e.getMessage();record("cache_clear_error",e.toString());}
             final String message=result;
             ui.post(new Runnable(){public void run(){clearingCaches=false;if(destroyed)return;menuCacheState();Toast.makeText(CaptureActivity.this,message,Toast.LENGTH_LONG).show();}});
@@ -316,6 +380,14 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int physical=NativeBindings.physical(e.getKeyCode(),e.getScanCode());
         if(e.getAction()==KeyEvent.ACTION_UP&&NativeBindings.candidate(physical))session.controlRelease(physical);
+        int shortcut=LutMenu.shortcut(physical,legacyLayout);
+        if(shortcut!=0&&(lutOpen()||(lutShortcutHeld&(1<<shortcut))!=0)){
+            if(e.getAction()==KeyEvent.ACTION_UP)lutShortcutHeld&=~(1<<shortcut);
+            else if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&(lutShortcutHeld&(1<<shortcut))==0){
+                lutShortcutHeld|=1<<shortcut;if(lutOpen())luts.request(shortcut);
+            }
+            return true;
+        }
         if(menuOpen()&&menuTraceRemaining>0){
             menuTraceRemaining--;record("menu_input","key="+e.getKeyCode()+" scan="+e.getScanCode()+" action="+e.getAction()+" repeat="+e.getRepeatCount());
         }
@@ -323,14 +395,15 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             if(e.getAction()==KeyEvent.ACTION_DOWN)session.modeControl(physical);
             return true;
         }
-        int routed=menuKeys.route(e.getKeyCode(),e.getScanCode(),e.getAction(),e.getRepeatCount(),menuOpen()||controlActive);
+        int routed=menuKeys.route(e.getKeyCode(),e.getScanCode(),e.getAction(),e.getRepeatCount(),menuOpen()||lutOpen()||controlActive);
         if(routed!=MenuKeys.PASS){
             if(routed==MenuKeys.OPEN){if(closing)exit();else openMenu();}
             else if(routed==MenuKeys.CLOSE)closeMenu();
             else if(routed==MenuKeys.BACK&&controlActive&&editor.grid()&&(code(e,514)||code(e,KeyEvent.KEYCODE_MENU)))openMenu();
             else if(routed!=MenuKeys.EAT){
                 int count=e.getAction()==KeyEvent.ACTION_MULTIPLE?e.getRepeatCount():1;
-                if(controlActive)editor.navigate(routed,count,ControlLayout.input(physical)!=null);else settings.action(routed,e.getEventTime(),count);
+                if(lutOpen())luts.action(routed,count);
+                else if(controlActive)editor.navigate(routed,count,ControlLayout.input(physical)!=null);else settings.action(routed,e.getEventTime(),count);
             }
             return true;
         }
@@ -356,7 +429,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private final class ReviewView extends View {
         private final Paint paint=new Paint();private final RectF destination=new RectF();private final float[] bounds=new float[4];
         private Bitmap bitmap;private float physicalAspect;
-        ReviewView(){super(CaptureActivity.this);paint.setFilterBitmap(true);}
+        ReviewView(){super(CaptureActivity.this);paint.setFilterBitmap(true);paint.setDither(true);}
         void aspect(float value){physicalAspect=value;fit();}
         void setImageBitmap(Bitmap value){bitmap=value;fit();}
         @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);fit();}

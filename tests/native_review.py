@@ -33,4 +33,5 @@ subprocess.run(['clang++', '-O2', '-std=c++11', '-pthread', '-ffunction-sections
                 str(tests / 'native_cache.cpp'), str(root / 'native/core.cpp'),
                 str(root / 'native/lut_cache.cpp'), str(root / 'native/uyvy.cpp'),
                 *link, '-o', str(cache_binary)], check=True)
-subprocess.run([str(cache_binary), str(fixtures / 'COLOR17.CUB'), str(work)], check=True)
+subprocess.run([str(cache_binary), str(fixtures / 'COLOR17.CUB'), str(work),
+                *map(str, sorted((root / 'optional-luts').rglob('*.CUB')))], check=True)

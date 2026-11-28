@@ -1,6 +1,6 @@
 # M1 build and camera test
 
-Current candidate: **0.1.31-liveview2** (versionCode 32), adding [aspect-dependent live-view overlay alignment](LIVEVIEW_BOUNDS.md) after [focus-area alias corrections and Zone diagnostics](FOCUS2.md), [Fn fallback and six-slot layout corrections](FN_FALLBACK.md), [Wide AF and spot-position corrections](FOCUS1.md), [native-configured Fn, flexible-spot size and HOLD feedback](FN_MENU.md), [5R M/ISO correction and exposure feedback](CONTROLS4.md), [control/overlay/resume fixes](CONTROLS3.md) to [native shooting controls](SHOOTING_CONTROLS.md), [category settings](SETTINGS_MENU.md) and using [central app preferences
+Current candidate: **0.1.33-preview2** (versionCode 34), adding [preview browsing/selection and image-quality changes](PREVIEW2.md) after [SD LUT selection, sample preview and cache controls](LUT_LIBRARY.md), [aspect-dependent live-view overlay alignment](LIVEVIEW_BOUNDS.md), [focus-area alias corrections and Zone diagnostics](FOCUS2.md), [Fn fallback and six-slot layout corrections](FN_FALLBACK.md), [Wide AF and spot-position corrections](FOCUS1.md), [native-configured Fn, flexible-spot size and HOLD feedback](FN_MENU.md), [5R M/ISO correction and exposure feedback](CONTROLS4.md), [control/overlay/resume fixes](CONTROLS3.md) to [native shooting controls](SHOOTING_CONTROLS.md), [category settings](SETTINGS_MENU.md) and using [central app preferences
 and SD-persisted text sizing](APP_CONFIG.md) alongside [screen-profile
 identification and icon aspect correction](SCREEN_GEOMETRY.md) to [compact transparent
 text overlays and an API/aspect-selected icon rail](CAPTURE_LAYOUT.md), building on [repeat shooting,
@@ -26,7 +26,7 @@ bash build.sh --release
 Uses the repository-local JDK17, Android SDK36 and NDK r16b, overridable through
 `JAVA_HOME`, `ANDROID_SDK`, `ANDROID_NDK`. Requires the existing `out/test.keystore`
 and pinned MAP6/MAP24R1 dependencies from the root bootstrap script. It never replaces the
-signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.31-liveview2.apk`, checksum
+signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.33-preview2.apk`, checksum
 and JSON build/source report. Both invocations produce a non-debuggable test APK.
 
 The independent app is `org.paulyang.pmcalutlite`, labelled **PMCA LUT Camera Lite**.
@@ -36,14 +36,14 @@ development-key build, not a public release.
 ## M1 functionality
 
 - English menus, side state icons and bottom exposure values; original-colour live view.
-- Sequential Ilford Delta 400 LUT shots in one launch, rearming after successful
+- Sequential selected-LUT shots (default slay Neon) in one launch, rearming after successful
   store/cleanup and preview recovery. Inherit exposure, size and JPEG quality;
   prepare single-shot JPEG and restore changed capture settings on close.
 - Physical half/full shutter and AF; MENU opens Settings with Exit app first.
   Clear caches is in Settings. MENU/Back closes the menu; a menu-closing
   half-press is consumed until release so it cannot accidentally take a shot.
 - Real processing stage/elapsed-time feedback; static graded thumbnail up to
-  300×200, fitted to display aspect when the firmware reports it. The native path hands
+  640×480, fitted to display aspect when the firmware reports it. The native path hands
   numeric ARGB colours to Java for bitmap creation and draws into an explicit
   Canvas rectangle. The accepted 5R no-review limitation is described above.
 - Camera command and processing workers are separate; close waits for exposed
@@ -83,15 +83,15 @@ fallbacks are MAP6 (`unknown/16`, NEX-5R) and MAP24R1 (`ILDCSC_MUSASHI8Gb/24`, A
 Map data is installed with the native libraries, avoiding private-cache writes.
 Resolve the installed file's canonical path inside Android before adding Sony's
 `/android` prefix; an unresolved library alias is not an equivalent AV path.
-The LUT is extracted to SD `LUTLITE/CACHE/ILDEL400.CUB`, verified by SHA-256 and
-reused. The exact old private-cache LUT file is removed during migration;
-failed SD extraction removes its partial file. Diagnostics include selected map,
+The bundled LUT is extracted to SD `LUTLITE/CACHE/SLNEON.CUB`, verified by SHA-256 and
+reused. User sources stay in `LUTLITE/LUTS/`; failed bundled extraction removes its
+partial file. Diagnostics include selected map,
 LUT path/free space and the startup stage on failure.
 
-The existing native compiled-LUT loader now uses `LUTLITE/CACHE/ILDEL400.BIN` and
+The existing native compiled-LUT loader uses `LUTLITE/CACHE/XXXXXXXX.BIN` and
 the source SHA-256. Valid binaries skip text parsing. Missing, stale, corrupt or
-incompatible binaries rebuild from the bundled text LUT; cache-write failure
-leaves the parsed in-memory LUT available. Publication uses `ILDEL400.TMP` and
+incompatible binaries rebuild from the source text LUT; cache-write failure
+leaves the parsed in-memory LUT available. Publication uses `XXXXXXXX.TMP` and
 rename. The log reports `cache=hit`, `rebuilt` or `write_failed` in `lut_prepared`.
 Clear caches removes the contents of Lite's SD cache and Android private cache,
 including partial files, on a background thread. Deletion is serialized with
@@ -100,15 +100,15 @@ or after setup failure. It does not invalidate the current in-memory LUT; the ne
 launch recreates the disk caches. Completion or failure is shown in a toast and
 recorded in the journal.
 
-LUT selection/import, settings editors,
-live-colour approximation, gallery and independent file confirmation are later
-milestones. A finished store call is labelled as such, not a verified file.
+LUT selection, sample previews, cache-all and native settings editors are available.
+Live-colour approximation and gallery remain later milestones. Store confirmation
+uses the existing receipt checks where supported; uncertain outcomes are not retried.
 
 ## Device acceptance (pending)
 
 1. Exit any shooting app and bring the development connector forward before
    installing with ADB, or install the APK through PMCA.
-2. Retest NEX-5R with 0.1.31-liveview2, keeping the settings and scene from the currently
+2. Retest NEX-5R with 0.1.33-preview2, keeping the settings and scene from the currently
    working Capture Test 0.4 LUT ON run. First confirm ordinary
    native shooting works. Open Lite and wait for **Ready**. Expected log order:
    `startup_profile ... graphics=plain_android order=camera_lut_raw`,

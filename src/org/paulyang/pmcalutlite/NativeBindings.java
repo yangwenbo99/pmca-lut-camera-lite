@@ -3,8 +3,8 @@ package org.paulyang.pmcalutlite;
 /** Read-only adaptation of the original GPL SonyControlAssignments protocol. */
 final class NativeBindings {
     interface Source {Integer logic(int key,int category);Integer custom(int key);Integer setting(String name);Integer status(int key);}
-    static final int[] KEYS={525,526,528,529,522,523,103,108,105,106,232,520,532,533,638,622,623,632,653,588,595};
-    static final String[] LABELS={"Dial 1 +","Dial 1 -","Dial 2 +","Dial 2 -","Wheel +","Wheel -","Up","Down","Left","Right","Centre","Fn","AEL","AF/MF","AF/MF-AEL button","Custom 1","Custom 2","Preview button","Focus hold","Custom button","Delete button"};
+    static final int[] KEYS={525,526,528,529,522,523,103,108,105,106,232,520,532,533,638,622,623,632,653,588,595,513};
+    static final String[] LABELS={"Dial 1 +","Dial 1 -","Dial 2 +","Dial 2 -","Wheel +","Wheel -","Up","Down","Left","Right","Centre","Fn","AEL","AF/MF","AF/MF-AEL button","Custom 1","Custom 2","Preview button","Focus hold","Custom button","Delete button","Soft key B"};
     static boolean candidate(int key){for(int code:KEYS)if(code==key)return true;return key==620||key==634||key==635||key==648||key==649||key==602||key==603||key==604||key==605||key==607||key==608;}
     static boolean modeKey(int key){return key==572||key==624||key==680||(key>=534&&key<=551)||(key>=628&&key<=631);}
     static int physical(int key,int scan){

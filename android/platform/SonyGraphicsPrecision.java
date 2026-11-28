@@ -14,7 +14,11 @@ final class SonyGraphicsPrecision {
         change=lib.getMethod("changeFrameBufferPixel",type);high=type.getField("ABGR8888").get(null);low=type.getField("RGBA4444").get(null);
     }
     void acquire()throws Exception{
-        if(owned)return;owned=true; // A throwing native setter may have applied.
+        if(owned)return;refresh();
+    }
+    /** Capture/preview firmware can reset the plane while this owner is alive. */
+    void refresh()throws Exception{
+        owned=true; // A throwing native setter may have applied.
         change.invoke(null,high);android.util.Log.i("SonyGraphicsDepth","owner_acquired mode=ABGR8888");
     }
     void release()throws Exception{

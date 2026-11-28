@@ -12,7 +12,7 @@ final class SettingsMenu {
     private static final int[][] PAGES={
         {EXIT,CAPTURE_CATEGORY,LUT_CATEGORY,DISPLAY_CATEGORY,CONTROLS_CATEGORY,TOOLS_CATEGORY},
         {MODE,EXPOSURE,ISO,WB,FOCUS,FOCUS_AREA,FOCUS_POINT,FACE,13,METERING,FLASH,FLASH_EV,REFRESH,CANCEL_CAPTURE},
-        {4,5,6,7,17},
+        {4,5,CLEAR,6,7,17},
         {TEXT_SIZE,15,DISPLAY},
         {ASSIGNMENTS,DIALS,REFRESH},
         {CLEAR,RENDERER,TIMING,19,18},
@@ -25,8 +25,8 @@ final class SettingsMenu {
         {"Exit app","Finish pending save, then return to native camera"},
         {"Capture text size",""},
         {"UI renderer",""},{"Measure menu UI",""},
-        {"LUT selection","Ilford Delta 400 / fixed"},
-        {"Import LUTs","Placeholder"},
+        {"LUT selection","Browse SD LUTs / built-in slay Neon"},
+        {"Cache all LUTs","Reuse valid binaries; generate missing or stale caches"},
         {"Live colour","Original colour / fixed"},
         {"Save mode","Graded JPEG only / fixed"},
         {"Exposure mode","Camera setting"},
@@ -41,7 +41,7 @@ final class SettingsMenu {
         {"Review / gallery","Placeholder"},
         {"Other app preferences","Placeholder"},
         {"Export logs","Placeholder"},
-        {"Clear caches","Available"},
+        {"Clear all caches","Available"},
         {"Refresh camera readback","Read only / camera worker"}
     };
     private int page;

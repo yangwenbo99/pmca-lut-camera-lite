@@ -65,7 +65,21 @@ JSON contains the same manifest. The commit is not claimed to contain uncommitte
 Capture Test or Lite files. Build inputs use paths within this repository; source
 distribution must include the listed reused sources and dependency instructions.
 
-## Baseline assets
+## Current LUT and sample assets
+
+0.1.32 replaces Ilford with **slay Neon** from `slaycamera/luts` revision
+`a1709044efe115640dde1dee17d4185fc059af0d` (CC BY 4.0). The optional collection also
+contains GTG LUTs from `darkyboys/gtgluts` revision
+`200a50cbe4e07ce5ceef3774f381edb770048bf4` (CC0 1.0). Numeric tables are unchanged;
+8.3 filenames, titles and comments are edited. Original/distributed digests are in
+`optional-luts/SOURCES.json`. A 640×427 derivative of the owner's `_DSC8044.JPG` is
+bundled with permission under CC BY-NC-SA 4.0, credited to Paul Yang. See
+[asset notices](../ASSET_LICENSES.md) and the [workflow](LUT_LIBRARY.md).
+
+Soft key B routing adds the OpenMemories protocol declarations `ISV_KEY_SK2=513`
+and playback `ISV_KEY_PLAY=207`; it reuses the existing native assignment reader.
+
+## Historical baseline assets (through 0.1.31)
 
 M1 retains the owner's successfully tested 0.4 asset pair; 0.1.1-m1 adds the
 original LUT Camera's A7 II-compatible map fallback:

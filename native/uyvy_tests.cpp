@@ -111,5 +111,16 @@ int main(){try{
     for(int i=0;i<256;i++){gray[i*4]=128;gray[i*4+1]=i;gray[i*4+2]=128;gray[i*4+3]=i;}auto saved=gray;
     sl::apply_uyvy(identity,gray.data(),512,1,1024,4);require(gray==saved,"neutral identity changed");
     bool rejected=false;try{sl::apply_uyvy(identity,gray.data(),511,1,1024,4);}catch(const std::exception&){rejected=true;}require(rejected,"odd UYVY width accepted");
+    // Display-sized review keeps all 256 input levels; neither the fused pass
+    // nor numeric-ARGB handoff may collapse the ramp to 4/5/6-bit channels.
+    const int sw=1280,sh=960,rw=640,rh=480;
+    std::vector<uint8_t> large(size_t(sw)*sh*2);
+    for(int y=0;y<sh;y++)for(int x=0;x<sw;x+=2){size_t at=(size_t(y)*sw+x)*2;large[at]=large[at+2]=128;large[at+1]=large[at+3]=uint8_t((x/2+y/2)%256);}
+    auto full=large;std::vector<int32_t> high(size_t(rw)*rh+1,0x12345678);
+    sl::PreviewTarget highTarget{reinterpret_cast<uint8_t*>(high.data()),rw,rh,size_t(rw)*4};
+    sl::apply_uyvy(identity,large.data(),sw,sh,sw*2,4,true,nullptr,&highTarget);sl::reviewArgb(high.data(),size_t(rw)*rh);
+    require(full==large&&high.back()==0x12345678,"display-sized review changed source or guard");
+    for(int y=0;y<rh;y++)for(int x=0;x<rw;x++){unsigned v=(x+y)%256;require(uint32_t(high[y*rw+x])==(0xff000000u|v*0x010101u),"display-sized review lost ramp levels or position");}
+    puts("PASS 640x480 fused review: 256 grey levels, opaque ARGB, source equality, full-frame sampling and bounds");
     puts("PASS neutral ramp, invalid geometry, numeric Java ARGB channels/alpha, whole-frame thumbnail and unchanged graded image");return 0;
 }catch(const std::exception& e){fprintf(stderr,"FAIL: %s\n",e.what());return 1;}}

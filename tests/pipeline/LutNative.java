@@ -2,9 +2,15 @@ package org.paulyang.pmcalutlite;
 import android.graphics.Bitmap;
 final class LutNative {
     static boolean fail;static int[] lastColours;
+    static long next;static final java.util.Map<Long,String> handles=new java.util.HashMap<Long,String>();
+    static boolean failPrepare;
     static String devicePreflight(){return "fixture";}
-    static long prepareDeviceLutBudget(String a,String b,String c,int workers,int budget){return 1;}
-    static String deviceLutLoadInfo(long handle){return "fixture";}
+    static long prepareDeviceLutBudget(String a,String b,String c,int workers,int budget){
+        if(failPrepare)throw new IllegalArgumentException("invalid cube");
+        long handle=++next;handles.put(handle,c);return handle;
+    }
+    static String deviceLutLoadInfo(long handle){return "{\"cache\":\"rebuilt\"}";}
+    static void applyLutArgb(long handle,int[] pixels){if(!handles.containsKey(handle))throw new AssertionError("closed LUT");for(int i=0;i<pixels.length;i++)pixels[i]=0xff102030;}
     static String deviceInfo(Object image){return "synthetic buffer";}
     static String deviceLutCached(Object image,long handle){if(fail)throw new IllegalStateException("grade failed");return "fixture";}
     static String deviceLutArgb(Object image,long handle,int[] colours,int width,int height){
@@ -13,5 +19,5 @@ final class LutNative {
         for(int i=0;i<colours.length;i++)colours[i]=0xff000000|((i%256)<<16)|(((i/width)%256)<<8)|0x5a;
         return "fixture";
     }
-    static void releaseDeviceLut(long handle){}
+    static void releaseDeviceLut(long handle){handles.remove(handle);}
 }

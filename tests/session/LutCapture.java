@@ -14,6 +14,7 @@ final class LutCapture {
     final Host host;Camera camera;int closes,registrations,rearms;
     LutCapture(Context c,Host host){this.host=host;latest=this;}
     void preflight(){host.event("test_preflight","");}
+    String lutName(){return NAME;}
     void prepare()throws Exception{
         host.event("test_prepare","");
         if(prepareEntered!=null){prepareEntered.countDown();if(!prepareContinue.await(3,TimeUnit.SECONDS))throw new AssertionError("prepare blocked");}

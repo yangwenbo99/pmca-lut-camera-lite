@@ -9,5 +9,6 @@ final class LutNative {
     static native String deviceInfo(Object image);
     static native String deviceLutCached(Object image,long cache);
     static native String deviceLutArgb(Object image,long cache,int[] colours,int width,int height);
+    static native void applyLutArgb(long cache,int[] colours);
     static native void releaseDeviceLut(long cache);
 }

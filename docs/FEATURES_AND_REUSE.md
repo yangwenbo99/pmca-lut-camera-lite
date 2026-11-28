@@ -16,14 +16,15 @@ remains open. See the [milestone audit](MILESTONES.md#current-audit-and-next-wor
 for current status and [M1_BUILD.md](M1_BUILD.md) for functionality. Milestones
 indicate when each row is fully restored; support remains device-specific.
 
-Current subset: one fixed Ilford LUT, camera-sourced exposure and inherited size/JPEG quality, basic
+Current subset: SD LUT selection with bundled slay Neon, camera-sourced exposure and inherited size/JPEG quality, basic
 shutter/AF/cancel/exit, graded-only save, SD binary cache/Clear caches, stage text,
 trial static review and bounded logs. The settings shell offers matched Widget/Canvas
 rows; 0.1.23 adds [native-bound exposure/focus controls, editors and recovery](SHOOTING_CONTROLS.md)
 on top of parameter/native-assignment readbacks and icons. [0.1.24](CONTROLS3.md)
 adds AF/native-grid feedback and control/resume corrections. Battery/quality
 overlays and the highest-supported JPEG policy remain open.
-There is no LUT selector/importer, live LUT approximation, gallery,
+The [LUT browser](LUT_LIBRARY.md) adds discovery, selection, sample preview and cache-all;
+explicit import is replaced by SD directory scanning. There is no live LUT approximation, gallery,
 save-mode selector or diagnostic-export UI yet. Power-cycle launch recovery is
 [implemented pending camera verification](POWER_SAVING.md).
 
@@ -117,7 +118,7 @@ Material decisions, separate from executable-code reuse:
 | Material | Current evidence / next action |
 | --- | --- |
 | Capture maps including MAP6 | Current local builds use the pinned, verified non-ELF MAP6/MAP24R1 data dependencies and prefer matching camera-resident maps. Delivery/provenance is recorded in `PROVENANCE.md`; public redistribution terms remain separate from source licensing. |
-| Original ten-LUT bundle | Lite currently includes only Ilford Delta 400. Library selection and the broader asset set remain M3 work; the supplied LUT's public redistribution terms are recorded in `ASSET_LICENSES.md`. |
+| Original ten-LUT bundle | Replaced by bundled slay Neon and optional slay/GTG SD collections; licences and provenance are recorded in `ASSET_LICENSES.md`. |
 | Original reference photograph | Not included in Lite. Use generated references for tests; product reference choice remains open. |
 | Noto subset | Not included in Lite, which currently uses platform text rendering. Retain OFL attribution if later reused. |
 | libjpeg-turbo / NDK runtime | Lite does not currently link libjpeg-turbo. The linked NDK GNU STL notice is packaged; retain notices for any later dependencies. |

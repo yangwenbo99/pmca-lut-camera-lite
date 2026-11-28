@@ -7,6 +7,12 @@
 #include <time.h>
 
 namespace sl {
+void Lut::applyArgb(uint32_t* colours,size_t pixels) const {
+    std::vector<uint8_t> rgb(pixels*3);
+    for(size_t i=0;i<pixels;++i){rgb[i*3]=colours[i]>>16;rgb[i*3+1]=colours[i]>>8;rgb[i*3+2]=colours[i];}
+    apply(rgb.data(),pixels);
+    for(size_t i=0;i<pixels;++i)colours[i]=0xff000000u|(uint32_t(rgb[i*3])<<16)|(uint32_t(rgb[i*3+1])<<8)|rgb[i*3+2];
+}
 void Lut::load(const std::string& path) {
     std::ifstream f(path.c_str());
     if(!f) throw std::runtime_error("cannot open cube: "+path);

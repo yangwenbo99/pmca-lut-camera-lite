@@ -15,7 +15,7 @@ static void same(const CachedLut& a,const CachedLut& b){
     }
 }
 int main(int argc,char** argv){try{
-    check(argc==3);std::string cube=argv[1],directory=argv[2],bin=directory+"/COLOR17.BIN",id(64,'a');
+    check(argc>=3);std::string cube=argv[1],directory=argv[2],bin=directory+"/COLOR17.BIN",id(64,'a');
     std::remove(bin.c_str());
     std::unique_ptr<CachedLut> cold(prepareLut(cube,bin,id,1,8));state(*cold,"rebuilt");
     // A valid binary does not need to open/parse the text at all.
@@ -31,5 +31,14 @@ int main(int argc,char** argv){try{
     same(*cold,*warm);
     std::unique_ptr<CachedLut> cleared(prepareLut(cube,bin,id,1,8));state(*cleared,"rebuilt");same(*cold,*cleared);
     std::cout<<"PASS production LUT cache loader: cold build, warm hit without text, corrupt/stale rebuild, write-failure fallback, loaded LUT survives deletion\n";
+    for(int file=3;file<argc;++file){
+        sl::Lut look;look.load(argv[file]);check(look.size()==17||look.size()==33);
+        std::vector<uint32_t> pixels(256);std::vector<uint8_t> rgb(256*3);
+        for(int i=0;i<256;++i){rgb[i*3]=i;rgb[i*3+1]=255-i;rgb[i*3+2]=i/2;pixels[i]=(uint32_t(i)<<16)|(uint32_t(255-i)<<8)|(i/2);}
+        look.applyArgb(pixels.data(),pixels.size());look.apply(rgb.data(),pixels.size());
+        for(int i=0;i<256;++i)check(pixels[i]==(0xff000000u|(uint32_t(rgb[i*3])<<16)|(uint32_t(rgb[i*3+1])<<8)|rgb[i*3+2]));
+        look.saveCompiled(bin,id);sl::Lut cached;cached.loadCompiled(bin,id);check(cached.valuesQ12()==look.valuesQ12());
+    }
+    std::cout<<"PASS curated LUT assets: parser, compiled round trip and numeric ARGB sample preview channels/alpha ("<<argc-3<<" files)\n";
     return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

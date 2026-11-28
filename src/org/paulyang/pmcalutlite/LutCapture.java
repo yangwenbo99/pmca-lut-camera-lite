@@ -2,6 +2,7 @@ package org.paulyang.pmcalutlite;
 
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.hardware.Camera;
 import android.os.SystemClock;
 import android.os.Environment;
@@ -13,8 +14,9 @@ import java.util.Map;
 
 /** Adapted from Capture Test 0.4: one exposure, full LUT, one Sony JPEG store. */
 final class LutCapture {
-    static final String NAME="Ilford Delta 400";
-    private static final String LUT="9ccfbd2b30600dd2aaa8d8866c63c1ccfe29317de545b37dcbf32e14c4389bc0";
+    static final String NAME=LutFiles.DEFAULT_TITLE;
+    private static final String LUT="ad6e77494ed43442656dc081074d083d41ef8b9c706f8cfc33b808d3487ff585";
+    private String lutName=NAME,lutId=LutFiles.DEFAULT_ID;
     interface Host {
         void event(String name,String detail);
         void stage(String name,String detail);
@@ -40,14 +42,75 @@ final class LutCapture {
         host.stage("Selecting memory map","Reading camera platform and pixel count");
         map=selectMap();
         host.stage("Preparing LUT",NAME);
-        synchronized(LutCacheFiles.LOCK){
-            File cube=extract("ILDEL400.CUB",LUT);
-            File binary=new File(LutCacheFiles.directory(),"ILDEL400.BIN");
-            event("lut_binary_cache","path="+binary+" source_sha256="+LUT);
-            lut=LutNative.prepareDeviceLutBudget(cube.getPath(),binary.getPath(),LUT,1,8);
+        LutFiles.Entry selected=LutFiles.bundled();
+        try{
+            String id=AppConfig.lut(new File(Environment.getExternalStorageDirectory(),AppConfig.PATH));
+            if(!LutFiles.DEFAULT_ID.equals(id))selected=LutFiles.metadata(LutFiles.source(userDirectory(),id));
+            selectLut(selected,false);
+        }catch(Exception e){
+            event("lut_selection_fallback",e.toString());host.stage("Preparing LUT","Saved LUT unavailable; using "+NAME);
+            selectLut(LutFiles.bundled(),false);
         }
-        if(lut==0)throw new IOException("No LUT handle");
-        event("lut_prepared",LutNative.deviceLutLoadInfo(lut));
+    }
+    static File userDirectory(){return new File(Environment.getExternalStorageDirectory(),LutFiles.DIRECTORY);}
+    String lutName(){return lutName;}
+    String lutId(){return lutId;}
+    private long loadLut(LutFiles.Entry entry)throws Exception{
+        if(entry.error.length()>0)throw new IOException(entry.error);
+        synchronized(LutCacheFiles.LOCK){
+            File cube=LutFiles.DEFAULT_ID.equals(entry.id)?extract(LutFiles.DEFAULT_FILE,LUT):LutFiles.source(userDirectory(),entry.id);
+            String digest=LutFiles.digest(cube);File directory=LutCacheFiles.directory();
+            if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create "+directory);
+            File binary=LutFiles.binary(directory,digest);
+            event("lut_binary_cache","path="+binary+" source_sha256="+digest);
+            long handle=LutNative.prepareDeviceLutBudget(cube.getPath(),binary.getPath(),digest,1,8);
+            if(handle==0)throw new IOException("No LUT handle");
+            try{
+                if(!digest.equals(LutFiles.digest(cube)))throw new IOException("LUT changed while loading; rescan and retry");
+                event("lut_prepared",entry.name+" "+LutNative.deviceLutLoadInfo(handle));return handle;
+            }catch(Exception e){LutNative.releaseDeviceLut(handle);throw e;}
+        }
+    }
+    String selectLut(LutFiles.Entry entry,boolean persist)throws Exception{
+        long next=loadLut(entry),old=lut;lut=next;lutName=entry.label();lutId=entry.id;
+        if(old!=0)LutNative.releaseDeviceLut(old);
+        if(persist)try{AppConfig.saveLut(new File(Environment.getExternalStorageDirectory(),AppConfig.PATH),entry.id);}
+        catch(IOException e){event("lut_config_error",e.toString());return "Active: "+lutName+"; SD preference save failed. Select again to retry.";}
+        return "Active: "+lutName;
+    }
+    String generateLut(LutFiles.Entry entry)throws Exception{
+        long handle=loadLut(entry);
+        try{
+            String info=LutNative.deviceLutLoadInfo(handle);
+            if(info.indexOf("write_failed")>=0)throw new IOException("Loaded, but binary cache could not be saved");
+            return entry.name+": "+(info.indexOf("\"hit\"")>=0?"cache reused":"cache generated");
+        }finally{LutNative.releaseDeviceLut(handle);}
+    }
+    interface CacheProgress {boolean next(int index,int total,String filename);}
+    String cacheAll(java.util.List<LutFiles.Entry> entries,CacheProgress progress){
+        int ok=0,failed=0;String lastError="";boolean stopped=false;
+        for(LutFiles.Entry entry:entries){
+            if(!progress.next(ok+failed+1,entries.size(),entry.name)){stopped=true;break;}
+            try{generateLut(entry);ok++;}
+            catch(Exception e){failed++;lastError=entry.name+": "+e.getMessage();event("lut_cache_failed",lastError);}
+        }
+        return (stopped?"Stopped / ":"")+"Cached "+ok+" / failed "+failed+(failed>0?" / "+lastError:"");
+    }
+    Bitmap[] previewLut(LutFiles.Entry entry)throws Exception{
+        long handle=loadLut(entry);Bitmap original=null,graded=null;
+        try{
+            InputStream input=context.getAssets().open("SAMPLE.JPG");
+            try{original=BitmapFactory.decodeStream(input);}finally{input.close();}
+            if(original==null)throw new IOException("Cannot decode preview sample");
+            int w=original.getWidth(),h=original.getHeight();
+            if(w>640||h>480)throw new IOException("Preview sample exceeds display budget");
+            int[] pixels=new int[w*h];original.getPixels(pixels,0,w,0,0,w,h);
+            LutNative.applyLutArgb(handle,pixels);
+            graded=Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888);
+            Bitmap[] result={original,graded};original=graded=null;return result;
+        }finally{
+            if(original!=null)original.recycle();if(graded!=null)graded.recycle();LutNative.releaseDeviceLut(handle);
+        }
     }
     void preflight(){
         event("device_memory_api",LutNative.devicePreflight());
@@ -206,12 +269,12 @@ final class LutCapture {
             int w=(Integer)call(image,"getWidth"),h=(Integer)call(image,"getHeight");
             if(w<=0||h<=0)throw new IOException("Invalid developed dimensions");
             event("developed","ms="+(SystemClock.elapsedRealtime()-begin)+" "+LutNative.deviceInfo(image));
-            float scale=Math.min(300f/w,200f/h);
+            float scale=Math.min(1f,Math.min(640f/w,480f/h));
             int reviewWidth=Math.max(1,Math.round(w*scale)),reviewHeight=Math.max(1,Math.round(h*scale));
             int[] colours=null;
             try{colours=new int[reviewWidth*reviewHeight];}
             catch(OutOfMemoryError noPreview){event("review_unavailable","thumbnail allocation; capture continues");}
-            host.stage("Applying LUT",NAME+" / full grid");long grade=SystemClock.elapsedRealtime();
+            host.stage("Applying LUT",lutName+" / full grid");long grade=SystemClock.elapsedRealtime();
             String stats=colours==null?LutNative.deviceLutCached(image,lut):LutNative.deviceLutArgb(image,lut,colours,reviewWidth,reviewHeight);
             event("lut_done","ms="+(SystemClock.elapsedRealtime()-grade)+" "+stats);
             host.stage("Saving","One graded JPEG");storeStarted=true;imageTransferred=true;
@@ -219,6 +282,7 @@ final class LutCapture {
             if(colours!=null){
                 try{
                     preview=Bitmap.createBitmap(colours,reviewWidth,reviewHeight,Bitmap.Config.ARGB_8888);
+                    event("review_bitmap",reviewWidth+"x"+reviewHeight+" config="+preview.getConfig());
                 }catch(RuntimeException|OutOfMemoryError unavailable){event("review_unavailable","bitmap creation after save: "+unavailable);}
             }
             Bitmap result=preview;preview=null;return result;

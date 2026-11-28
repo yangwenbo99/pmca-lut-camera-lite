@@ -1,0 +1,102 @@
+[
+  {
+    "path": "optional-luts/slay/SLAMBER.CUB",
+    "upstream": "luts/slay-01-amber.cube",
+    "repository": "slaycamera/luts",
+    "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+    "license": "CC BY 4.0",
+    "title": "slay Amber",
+    "upstream_sha256": "5912a5761bb9663901ae1a311add997055390e94972f77fe32407d88dca20b08",
+    "sha256": "5bfa16041705f3230c616804e270dc013037a9f83fe49b535168605925260c15"
+  },
+  {
+    "path": "optional-luts/slay/SLFADE.CUB",
+    "upstream": "luts/slay-02-fade.cube",
+    "repository": "slaycamera/luts",
+    "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+    "license": "CC BY 4.0",
+    "title": "slay Fade",
+    "upstream_sha256": "0fc029d88a11c13abad35729c4a665ccd4bccfe8fb841d89874ab6c74651dc96",
+    "sha256": "f1b1d97aaaed6c36ff2ea62942e2d0839e7222aca1ee327d538194773d8d4764"
+  },
+  {
+    "path": "optional-luts/slay/SLNEON.CUB",
+    "upstream": "luts/slay-03-neon.cube",
+    "repository": "slaycamera/luts",
+    "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+    "license": "CC BY 4.0",
+    "title": "slay Neon",
+    "upstream_sha256": "07ac89f666c74e638d79fb28f4de5a5e18ae47bfc9ba04bb5c50e005555e7141",
+    "sha256": "ad6e77494ed43442656dc081074d083d41ef8b9c706f8cfc33b808d3487ff585"
+  },
+  {
+    "path": "optional-luts/slay/SLFILM.CUB",
+    "upstream": "luts/slay-04-film.cube",
+    "repository": "slaycamera/luts",
+    "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+    "license": "CC BY 4.0",
+    "title": "slay Film",
+    "upstream_sha256": "d846f24a0ce3affbeaa5f3969b0dde5b54018a9aedf7e46614bf963fffbf4738",
+    "sha256": "a830d7b5cb590d8b48625186abe8a38a926248bc84934d45fe5f4b95788f3226"
+  },
+  {
+    "path": "optional-luts/slay/SLPORTR.CUB",
+    "upstream": "luts/slay-05-portrait.cube",
+    "repository": "slaycamera/luts",
+    "revision": "a1709044efe115640dde1dee17d4185fc059af0d",
+    "license": "CC BY 4.0",
+    "title": "slay Portrait",
+    "upstream_sha256": "432898146d41e061db1d36d37f89130d1394fb9f4eb13e80630e18e10d2cc895",
+    "sha256": "8fc710321dd1aaf6845cceb072081f44913cd6423c8678bbae83e0a008b72b31"
+  },
+  {
+    "path": "optional-luts/gtg/GTGSKIN.CUB",
+    "upstream": "GTG Entry Level Skin Separator.cube",
+    "repository": "darkyboys/gtgluts",
+    "revision": "200a50cbe4e07ce5ceef3774f381edb770048bf4",
+    "license": "CC0 1.0",
+    "title": "GTG Entry Level Skin Separator",
+    "upstream_sha256": "cd08d364e8efe4e9ca3187d73f88fb4eeae7ab99aeb629ca0f0cc8e60a9ab223",
+    "sha256": "b9dc4776a3d094b3b7070f371bf4c0c274cb64caaf7c72432025c81e9f41dd22"
+  },
+  {
+    "path": "optional-luts/gtg/GTGWARM2.CUB",
+    "upstream": "GTG Skin Warmer V2.cube",
+    "repository": "darkyboys/gtgluts",
+    "revision": "200a50cbe4e07ce5ceef3774f381edb770048bf4",
+    "license": "CC0 1.0",
+    "title": "GTG Skin Warmer V2",
+    "upstream_sha256": "d544c7e0933d16e256cfddc8faaf01c06e7c9d7ef6bc5f62a07a135b533194f8",
+    "sha256": "23a6241e9a0e32d0ac9dc062f79d62ebb02efcd4dab3cadae2ec34bb509e5d13"
+  },
+  {
+    "path": "optional-luts/gtg/GTGWARM.CUB",
+    "upstream": "GTG Skin Warmer V2_1.cube",
+    "repository": "darkyboys/gtgluts",
+    "revision": "200a50cbe4e07ce5ceef3774f381edb770048bf4",
+    "license": "CC0 1.0",
+    "title": "GTG Skin Warmer V2.1",
+    "upstream_sha256": "5b65dc3489c3246c027feb4c23088b64af720bf9705c48c56f75fecfa85e625a",
+    "sha256": "6928b71b9bf58617c1b8f2c21d9ce261d17e26036bffb2cd07213e8f7f3720cd"
+  },
+  {
+    "path": "optional-luts/gtg/GTGTEAL.CUB",
+    "upstream": "GTG Skin Warmer V2_1 Teal Base.cube",
+    "repository": "darkyboys/gtgluts",
+    "revision": "200a50cbe4e07ce5ceef3774f381edb770048bf4",
+    "license": "CC0 1.0",
+    "title": "GTG Skin Warmer V2.1 Teal Base",
+    "upstream_sha256": "fe290db3b75990547ca3ba355c0704b944271c8acb8cc490be21f16c0a28ff36",
+    "sha256": "704795a78c3ce6e26ec0fdd8d36c76854ccc87cb5984103816367d7fe69d1878"
+  },
+  {
+    "path": "optional-luts/gtg/GTGTEALX.CUB",
+    "upstream": "GTG Skin Warmer V2_1 Teal Base XT.cube",
+    "repository": "darkyboys/gtgluts",
+    "revision": "200a50cbe4e07ce5ceef3774f381edb770048bf4",
+    "license": "CC0 1.0",
+    "title": "GTG Skin Warmer V2.1 Teal Base XT",
+    "upstream_sha256": "dac99b9fb5253c099e9f2c7791a667e81956ea44561e9d2b870abf3050668c40",
+    "sha256": "814944165d45030a882eb994b26029b8ac86744c6adffd1d97d99a9600b25ff1"
+  }
+]

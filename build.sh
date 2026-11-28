@@ -32,7 +32,7 @@ find "$build/classes" -name '*.class' | sort > "$build/classes.txt"
 java -cp "$bt/lib/d8.jar" com.android.tools.r8.D8 --min-api 10 --lib "$jar" --output "$build/dex" @"$build/classes.txt"
 python3 tools/package.py pack "$build"
 "$bt/zipalign" -f 4 "$build/unsigned.apk" "$build/aligned.apk"
-apk=dist/PMCALutCameraLite-0.1.31-liveview2.apk
+apk=dist/PMCALutCameraLite-0.1.33-preview2.apk
 "$bt/apksigner" sign --ks out/test.keystore --ks-pass pass:android --key-pass pass:android \
   --min-sdk-version 10 --v1-signing-enabled true --v2-signing-enabled false --v3-signing-enabled false \
   --out "$apk" "$build/aligned.apk"

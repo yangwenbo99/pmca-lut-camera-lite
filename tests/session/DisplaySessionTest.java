@@ -30,11 +30,28 @@ public final class DisplaySessionTest {
                 check(DisplayManager.opens==0&&Gpelibrary.acquires==0&&Gpelibrary.releases==0&&aspects[0]==0);
                 check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444);
                 DisplayManager.failRead=false;Gpelibrary.failAcquire=false;
+                // Legacy startup stays plain, but photographs can request 8-bit
+                // graphics without opening/rerouting DisplayManager.
+                try{session[0].open(false);}catch(Exception e){throw new AssertionError(e);}
+                session[0].image(true);check(DisplayManager.opens==0&&Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.ABGR8888);
+                Gpelibrary.current=Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444;session[0].show();
+                check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.ABGR8888);
+                session[0].image(false);check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444);
+                // A setter that applies and then throws still owns restoration.
+                Gpelibrary.failAcquire=true;session[0].image(true);session[0].close();Gpelibrary.failAcquire=false;
+                check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444&&DisplayManager.opens==0);
+                session[0].image(true);check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444); // Closed delivery ignored.
+                Gpelibrary.releases=0;
                 try{session[0].open(true);session[0].open(true);}catch(Exception e){throw new AssertionError(e);}
             }});
             final DisplayManager first=DisplayManager.latest;check(DisplayManager.opens==1&&first.shows==1&&aspects[0]==1&&lastAspect[0]==4f/3);
+            run(ui,new Runnable(){public void run(){
+                Gpelibrary.current=Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444;session[0].image(true);
+                check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.ABGR8888);
+                Gpelibrary.current=Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444;
+            }});
             // Firmware callback from a non-UI thread must marshal all graphics work onto UI.
-            first.callback.changed();run(ui,new Runnable(){public void run(){check(aspects[0]==2&&first.shows==2);}});
+            first.callback.changed();run(ui,new Runnable(){public void run(){check(aspects[0]==2&&first.shows==2&&Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.ABGR8888);}});
             run(ui,new Runnable(){public void run(){first.callback.changed();session[0].close();session[0].close();}});
             run(ui,new Runnable(){public void run(){check(aspects[0]==2&&first.finishes==1&&first.unregisters==1);}});
             check(Gpelibrary.current==Gpelibrary.GS_FRAMEBUFFER_TYPE.RGBA4444&&Gpelibrary.releases==1);
@@ -59,7 +76,7 @@ public final class DisplaySessionTest {
             run(ui,new Runnable(){public void run(){check(lastAspect[0]==0);DisplayManager.device="DEVICE_ID_FINDER";DisplayManager.reportedAspect=DisplayManager.ASPECT_RATIO_4_3;DisplayManager.latest.callback.changed();}});
             run(ui,new Runnable(){public void run(){check(lastAspect[0]==4f/3);DisplayManager.failRead=true;DisplayManager.latest.callback.changed();}});
             run(ui,new Runnable(){public void run(){check(lastAspect[0]==0);session[0].close();DisplayManager.failRead=false;DisplayManager.device="DEVICE_ID_PANEL";}});
-            System.out.println("PASS actual display owner: zero Sony graphics calls on plain path, modern UI-thread calls, output aspect changes/unknown/error reset, callback marshalling, graphics restore, stale events, idempotent close, partial setup cleanup");
+            System.out.println("PASS actual display owner: plain legacy startup, image-only precision/restoration, post-capture precision refresh, modern UI-thread calls, output changes, stale events and partial setup cleanup");
         }finally{thread.quit();}
     }
 }

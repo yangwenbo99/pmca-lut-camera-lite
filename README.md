@@ -12,7 +12,8 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current build: 0.1.31-liveview2.** Aligns [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
+**Current build: 0.1.33-preview2.** Adds [LUT browsing/selection within preview and higher-resolution post-shot review](docs/PREVIEW2.md), following [SD LUT selection, sample previews and cache controls](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
+Includes [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
 following [focus-area alias selection and readback](docs/FOCUS2.md),
 following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
 following [quieter Wide AF and native-readback spot positioning](docs/FOCUS1.md)
@@ -39,17 +40,21 @@ See [app preferences, text size and SD config](docs/APP_CONFIG.md),
 [Review1 results](docs/SIMPLE_REVIEW.md) and the [milestones](docs/MILESTONES.md).
 The working 0.1.9 baseline is `346fff1`; the clean 0.1.12 checkpoint is `d9dfa67`.
 
-Binary LUTs are cached on SD at `LUTLITE/CACHE/ILDEL400.BIN` and reused when valid.
-**Clear caches** erases Lite's SD and private caches on a background thread.
-The loaded LUT remains usable; caches rebuild on the next launch. Photos, imported
-LUT sources, settings and diagnostic logs are outside the cache directories.
+Copy `.CUB` files from the [optional slay and GTG collections](optional-luts/README.md)
+or your own compatible 3D LUTs into **`LUTLITE/LUTS/`** on the SD card. Only slay Neon
+is bundled. **Settings → LUT & output → LUT selection** scans the directory and
+shows filenames, titles and comments. OK activates a look, reusing its valid binary
+cache before generating. C1 generates without selecting; C2 previews the sample.
+On 5R use **soft key B / playback** instead. **Cache all LUTs** prepares the collection.
+**Clear all caches** removes derived SD/private caches while retaining the loaded
+look, source LUTs, photographs, preferences and logs. See the [workflow](docs/LUT_LIBRARY.md).
 
 ```sh
 python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.31-liveview2.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.33-preview2.apk` (run from the repository root).
 
 ## Documentation
 

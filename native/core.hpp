@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <cstdint>
 #include <pthread.h>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@ public:
     void loadCompiled(const std::string& path,const std::string& sourceId);
     void saveCompiled(const std::string& path,const std::string& sourceId) const;
     void apply(uint8_t* rgb, size_t pixels) const;
+    void applyArgb(uint32_t* colours, size_t pixels) const;
     size_t bytes() const { return values_.size()*sizeof(int32_t)+sizeof(axes_); }
     int size() const { return n_; }
     // Read-only numeric contract for alternate backends; no LUT re-parsing or

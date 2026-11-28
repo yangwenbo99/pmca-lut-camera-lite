@@ -32,7 +32,7 @@ public final class MenuTest {
         check(!menu.back()&&!menu.enter());
         menu.textSize(120,true,true,false);check(menu.value(SettingsMenu.TEXT_SIZE,false,false).equals("120% / Saving to SD..."));
         check(menu.label(SettingsMenu.RENDERER).equals("UI renderer")&&menu.value(SettingsMenu.RENDERER,false,false).startsWith("Widgets"));
-        check(menu.label(SettingsMenu.CLEAR).equals("Clear caches")&&menu.label(SettingsMenu.ASSIGNMENTS).equals("Native button assignments"));
+        check(menu.label(SettingsMenu.CLEAR).equals("Clear all caches")&&menu.label(SettingsMenu.ASSIGNMENTS).equals("Native button assignments"));
         menu.move(-1);check(menu.selected()==0&&menu.first()==0);
         menu.move(4);check(menu.selected()==4&&menu.first()==0);
         menu.move(1);check(menu.selected()==5&&menu.first()==5);

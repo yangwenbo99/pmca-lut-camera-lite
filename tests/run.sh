@@ -16,6 +16,8 @@ java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.CameraSettingsTest
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.ScreenGeometryTest
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/AppConfig.java" "$tests/AppConfigTest.java"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.AppConfigTest "$build/config-test"
+javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/LutFiles.java" "$src/LutMenu.java" "$src/NativeBindings.java" "$tests/LutFilesTest.java"
+java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.LutFilesTest "$build/lut-files-test"
 controls=()
 for name in ParameterDriver ManualExposure NativeSettings FocusControls ControlLayout SonyControlAssignments SonyCameraFunctions FocusMagnifier FocusFeedback; do controls+=("$build/generated/$name.java"); done
 javac --release 7 -encoding UTF-8 -Xlint:-options -d "$build/pure-tests" "${controls[@]}" "$build/generated/ManualExposureTest.java"
@@ -31,11 +33,12 @@ for kind in pipeline session; do
   if [[ "$kind" == pipeline ]]; then echo "$src/LutCapture.java" >> "$build/$kind-tests.txt"; fi
   for name in CameraExposureDriver CameraControlDriver CameraInputs CameraFocusMagnifier CaptureStoreEvents; do echo "$build/generated/$name.java" >> "$build/$kind-tests.txt"; done
   javac --release 7 -encoding UTF-8 -Xlint:-options -d "$build/$kind-tests" @"$build/stubs.txt" @"$build/$kind-tests.txt" \
-    "${controls[@]}" "$src/ViewfinderState.java" "$src/StoreReceipt.java" "$src/FnSlots.java" "$src/ShootingControls.java" "$src/ControlPanel.java" "$src/MenuKeys.java" "$src/CameraSession.java" "$src/CaptureAttempt.java" "$src/CaptureStartup.java" "$src/DisplaySession.java" "$src/LutCacheFiles.java" "$src/CameraSettings.java" "$src/CameraSettingsReader.java" "$src/NativeBindings.java" "$build/generated/SonyGraphicsPrecision.java" "$build/generated/CaptureMemoryMap.java"
+    "${controls[@]}" "$src/AppConfig.java" "$src/LutFiles.java" "$src/ViewfinderState.java" "$src/StoreReceipt.java" "$src/FnSlots.java" "$src/ShootingControls.java" "$src/ControlPanel.java" "$src/MenuKeys.java" "$src/CameraSession.java" "$src/CaptureAttempt.java" "$src/CaptureStartup.java" "$src/DisplaySession.java" "$src/LutCacheFiles.java" "$src/CameraSettings.java" "$src/CameraSettingsReader.java" "$src/NativeBindings.java" "$build/generated/SonyGraphicsPrecision.java" "$build/generated/CaptureMemoryMap.java"
 done
 java -Xmx24m -cp "$build/pipeline-tests" org.paulyang.pmcalutlite.LutCaptureTest
 java -Xmx24m -cp "$build/pipeline-tests" org.paulyang.pmcalutlite.StartupTest "$build/startup-test"
 java -Xmx24m -cp "$build/pipeline-tests" org.paulyang.pmcalutlite.CacheFilesTest "$build/cache-test"
+java -Xmx24m -cp "$build/pipeline-tests" org.paulyang.pmcalutlite.LutWorkflowTest "$build/lut-workflow-test"
 java -Xmx24m -cp "$build/session-tests" org.paulyang.pmcalutlite.CameraSessionTest
 java -Xmx24m -cp "$build/session-tests" org.paulyang.pmcalutlite.ShootingControlsTest
 java -Xmx24m -cp "$build/session-tests" org.paulyang.pmcalutlite.ViewfinderTest

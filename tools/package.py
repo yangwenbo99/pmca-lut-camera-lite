@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT
 BUILD = Path(sys.argv[2]).resolve()
-APK = ROOT / 'dist/PMCALutCameraLite-0.1.31-liveview2.apk'
+APK = ROOT / 'dist/PMCALutCameraLite-0.1.33-preview2.apk'
 PACKAGE = 'org.paulyang.pmcalutlite'
 REUSED = [ROOT / 'capture-test/src/org/paulyang/capturetest' / (n + '.java')
           for n in ('Exit', 'Journal', 'LogWriter')]
@@ -51,6 +51,7 @@ def prepare():
         'device_memory.cpp', 'device_memory_api.hpp', 'device_memory_span.hpp', 'review_argb.hpp')]
     files = REUSED + native + list((APP / 'src').rglob('*.java'))
     files += [APP / 'AndroidManifest.xml', APP / 'native/CMakeLists.txt', APP / 'build.sh', Path(__file__).resolve(), ROOT / 'config/capture-maps.json']
+    files += [ROOT / 'android-assets/SLNEON.CUB', ROOT / 'android-assets/SAMPLE.JPG']
     baseline = list((ROOT / 'capture-test/src').rglob('*.java'))
     head = subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'], cwd=ROOT, text=True, capture_output=True)
     metadata = {
@@ -77,8 +78,9 @@ def assets():
         assert len(data) == entry['size'] and digest(data) == entry['sha256']
         assert not data.startswith(b'\x7fELF')  # Configuration data, not Sony executable code.
         maps[library(entry)] = data
-    lut = (ROOT / 'android-assets/ILDEL400.CUB').read_bytes()
-    assert digest(lut) == '9ccfbd2b30600dd2aaa8d8866c63c1ccfe29317de545b37dcbf32e14c4389bc0'
+    lut = (ROOT / 'android-assets/SLNEON.CUB').read_bytes()
+    assert digest(lut) == 'ad6e77494ed43442656dc081074d083d41ef8b9c706f8cfc33b808d3487ff585'
+    assert digest((ROOT / 'android-assets/SAMPLE.JPG').read_bytes()) == '97a1ea862c4b47ee2f3bc366d68f88f1897cc6539dec82016d85fde72e507cf3'
     return maps, lut
 
 
@@ -92,7 +94,10 @@ def pack():
         z.write(APP / 'docs/PROVENANCE.md', 'assets/PROVENANCE.txt')
         z.write(BUILD / 'SOURCES.json', 'assets/SOURCES.json')
         z.write(Path(os.environ['ANDROID_NDK']) / 'sources/cxx-stl/gnu-libstdc++/4.9/NOTICE', 'assets/GNU-STL-NOTICE.txt')
-        z.writestr('assets/ILDEL400.CUB', lut)
+        z.writestr('assets/SLNEON.CUB', lut)
+        z.write(ROOT / 'android-assets/SAMPLE.JPG', 'assets/SAMPLE.JPG')
+        z.write(ROOT / 'optional-luts/slay/LICENSE.TXT', 'assets/SLAYLIC.TXT')
+        z.write(ROOT / 'optional-luts/slay/UPSTREAM.TXT', 'assets/SLAYINFO.TXT')
         z.writestr('assets/CAPMAP.TXT', catalog())
         for abi in ('armeabi', 'armeabi-v7a'):
             z.write(ROOT / ('out/lut-lite/native-' + abi) / 'libpmcalutlite.so', 'lib/' + abi + '/libpmcalutlite.so')
@@ -109,7 +114,11 @@ def verify():
         assert z.testzip() is None
         dex = z.read('classes.dex')
         assert dex[:8] == b'dex\n035\0'
-        assert z.read('assets/ILDEL400.CUB') == lut
+        assert z.read('assets/SLNEON.CUB') == lut
+        assert z.read('assets/SAMPLE.JPG') == (ROOT / 'android-assets/SAMPLE.JPG').read_bytes()
+        assert {n for n in z.namelist() if n.lower().endswith(('.cub', '.cube'))} == {'assets/SLNEON.CUB'}
+        assert not any(n.startswith('optional-luts/') for n in z.namelist())
+        assert z.read('assets/SLAYLIC.TXT') == (ROOT / 'optional-luts/slay/LICENSE.TXT').read_bytes()
         assert z.read('assets/CAPMAP.TXT') == catalog()
         assert z.read('assets/SOURCES.json') == (BUILD / 'SOURCES.json').read_bytes()
         assert {n for n in z.namelist() if n.startswith('lib/')} == {
@@ -122,7 +131,7 @@ def verify():
             assert native[:5] == b'\x7fELF\x01' and native[18:20] == b'\x28\0'
             directory = ROOT / ('out/lut-lite/native-' + abi)
             symbols = subprocess.check_output([str(elf), '-Ws', str(directory / 'libpmcalutlite.so')], text=True)
-            for method in ('devicePreflight', 'prepareDeviceLutBudget', 'deviceLutLoadInfo', 'deviceInfo', 'deviceLutCached', 'deviceLutArgb', 'releaseDeviceLut'):
+            for method in ('devicePreflight', 'prepareDeviceLutBudget', 'deviceLutLoadInfo', 'deviceInfo', 'deviceLutCached', 'deviceLutArgb', 'applyLutArgb', 'releaseDeviceLut'):
                 assert 'Java_org_paulyang_pmcalutlite_LutNative_' + method in symbols
             objects = list(directory.glob('CMakeFiles/pmcalutlite.dir/**/*.o'))
             assert len(objects) == 4
@@ -131,7 +140,7 @@ def verify():
             assert 'Advanced_SIMD' not in attrs
     badging = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'badging', str(APK)], text=True)
     assert "name='" + PACKAGE + "'" in badging
-    assert "versionCode='32'" in badging and "versionName='0.1.31-liveview2'" in badging
+    assert "versionCode='34'" in badging and "versionName='0.1.33-preview2'" in badging
     assert re.search(r"(?:minSdkVersion|sdkVersion):'10'", badging)
     manifest = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'xmltree', str(APK), '--file', 'AndroidManifest.xml'], text=True)
     assert re.search(r'android:debuggable[^\n]*=false', manifest)
@@ -141,7 +150,7 @@ def verify():
     report = {'apk': str(APK.relative_to(ROOT)), 'sha256': sha, 'bytes': APK.stat().st_size,
               'package': PACKAGE, 'min_sdk': 10, 'dex': '035', 'debuggable': False,
               'camera_tested': False, 'real_capture_tested': False, 'ui_benchmarked': False,
-              'maps': MAPS, 'lut': 'Ilford Delta 400', 'baseline': 'Capture Test 0.4',
+              'maps': MAPS, 'lut': 'slay Neon', 'baseline': 'Capture Test 0.4',
               'sources': json.loads((BUILD / 'SOURCES.json').read_text())}
     APK.with_suffix('.json').write_text(json.dumps(report, indent=2) + '\n')
     print('PASS APK: independent package, DEX035, minSDK10, ARMv5/v7, JNI, pinned assets, release manifest')

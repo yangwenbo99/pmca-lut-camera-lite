@@ -193,6 +193,7 @@ public final class CameraSessionTest {
         ScalarProperties.platform="1.1";
     }
     public static void main(String[] args)throws Exception{
+        lutWork();
         recovery();
         check(CaptureStartup.api("1.1")==1&&CaptureStartup.api("2.10")==10);
         check(CaptureStartup.automaticPreview("2.1.0")&&CaptureStartup.automaticPreview("1.0"));
@@ -269,5 +270,29 @@ public final class CameraSessionTest {
         // Closing before any surface/open is idempotent.
         l=new Listener();s=new CameraSession(new Context(),l);s.close();await(l.closed);s.close();check(s.released());
         System.out.println("PASS actual async session: legacy plain display / modern Sony graphics selection, early press/release never reaches camera, legacy camera-before-LUT, modern LUT-before-camera, display acknowledgement/cancellation, automatic-preview baseline without replayed notification, duplicate callbacks, setup failures, pending-shot focus guard, close before/during open, blocked processing responsiveness, deferred release, stale result cleanup, complete image transfer");
+    }
+    static void lutWork()throws Exception{
+        for(String platform:new String[]{"1.1","2.10"})for(final boolean close:new boolean[]{false,true}){
+            ScalarProperties.platform=platform;final Listener listener=new Listener();CameraSession s=start(listener);listener.shotsReady.take();
+            final CountDownLatch entered=new CountDownLatch(1),proceed=new CountDownLatch(1),done=new CountDownLatch(1),rejected=new CountDownLatch(1);
+            final LutCapture pipe=LutCapture.latest;CameraEx ex=CameraEx.latest;
+            s.lutTask(new CameraSession.LutTask(){public void run(LutCapture capture)throws Exception{
+                check(capture==pipe&&Thread.currentThread().getName().equals("lite-process"));entered.countDown();await(proceed);
+                if(!close)throw new java.io.IOException("fixture bad LUT");
+            }public void done(String error){check(close?error==null:error.contains("fixture bad LUT"));done.countDown();}});
+            await(entered);s.take();s.focus(true);
+            s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c){throw new AssertionError("concurrent LUT task");}public void done(String error){check(error.contains("busy"));rejected.countDown();}});
+            await(rejected);check(ex.takes==0&&ex.camera.focusRequests==0&&pipe.closes==0);
+            if(close){s.close();await(listener.closeRequest);check(ex.releases==0&&pipe.closes==0);}
+            proceed.countDown();await(done);
+            if(!close){check(listener.shotsReady.poll(3,TimeUnit.SECONDS)==2);s.close();}
+            await(listener.closed);check(ex.releases==1&&pipe.closes==1);
+        }
+        ScalarProperties.platform="1.1";
+        // A pending exposure owns the pipeline: LUT work must not enter it.
+        final Listener l=new Listener();CameraSession s=start(l);s.take();await(l.taken);final CountDownLatch refused=new CountDownLatch(1);
+        s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c){throw new AssertionError("LUT task during shot");}public void done(String error){check(error.contains("busy"));refused.countDown();}});
+        await(refused);s.close();await(l.canceled);CameraEx.latest.shutter.onShutter(1);await(l.closed);
+        System.out.println("PASS LUT worker ownership: capture exclusion, serialized tasks, failure recovery, camera-queue responsiveness and deferred close");
     }
 }

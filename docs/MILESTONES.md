@@ -21,6 +21,10 @@ being exposed as `multi` remains under investigation.
 after the owner identified bottom/right margins rather than centred letterboxing.
 **0.1.31-liveview2** refines this after further inspection: 3:2 is top-left on both
 bodies; 16:9 is centred on A7 II.
+**0.1.32-luts** adds [SD LUT browsing, sample previews, cache-all and soft key B routing](LUT_LIBRARY.md).
+Slay Neon replaces Ilford; optional slay and GTG collections are outside the APK.
+**0.1.33-preview2** adds [preview browsing/selection and display-sized post-shot review](PREVIEW2.md),
+with image-time precision requests for the reported quantization. Camera verification is pending.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -52,7 +56,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-`dist/PMCALutCameraLite-0.1.31-liveview2.apk`; its camera acceptance is pending. Prior
+`dist/PMCALutCameraLite-0.1.33-preview2.apk`; its camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |
@@ -322,9 +326,10 @@ Recheck UI latency with real readbacks, not only simulated controls.
 - [ ] **M3.2 — efficient preparation.** Add exact caches, selected-LUT priority,
   background indexing/fitting and bounded reference-image caching. Show readiness
   per entry; do not wait for all built-ins before accepting navigation.
-  Already present: the single Ilford LUT's digest-validated SD binary cache, reuse,
-  rebuild/failure handling and Clear caches. This is partial M3.2, not a complete
-  library/preparation scheduler.
+  0.1.32 adds SD discovery/selection, persisted filename identity, reference sample
+  preview, sequential cache-all, digest-validated reuse and Clear all caches.
+  The owner replaced explicit import with directory scanning. Advanced library
+  deletion/deduplication and live fitting remain outside this implementation.
 - [ ] **M3.3 — live approximation.** Restore per-LUT approximate/original choices,
   fit-quality notices and capability fallback. Adapt preview/shutter handoff to
   the new capture session and verify original-colour input before full LUT grading.

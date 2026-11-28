@@ -12,7 +12,18 @@
 - **Sony PictureEffectPlus memory configurations**: two data files pinned to
   upstream revision `23383c34b855c987c89e7f5922c168e7f610850b`. Upstream has no
   license file at that revision. No rights are claimed or granted here.
-- **Ilford Delta 400 LUT**: original supplied bytes and comments retained;
-  see `ASSET_LICENSES.md` for provenance and unresolved redistribution terms.
+- **slay LUTs**: by [slay](https://www.slaycamera.com/), **CC BY 4.0**, from
+  [slaycamera/luts](https://github.com/slaycamera/luts). Numeric tables unchanged;
+  Paul Yang added TITLE/comments and 8.3 filenames. Neon is bundled; the remaining
+  looks are optional SD assets. Full upstream licence and README are retained.
+- **GTG LUTs**: by darkyboys, **CC0 1.0**, from
+  [darkyboys/gtgluts](https://github.com/darkyboys/gtgluts). Optional SD assets;
+  metadata edited by Paul Yang, numeric tables unchanged.
+- **Preview photograph**: © Paul Yang, **CC BY-NC-SA 4.0**, resized from
+  `_DSC8044.JPG` with permission. Attribution and licence appear in preview UI,
+  JPEG EXIF and `ASSET_LICENSES.md`.
+
+See [asset licences](ASSET_LICENSES.md) for full provenance, licence links and the
+slay README/licence discrepancy. External assets retain their own licences.
 
 No Sony-developed application source, layouts or artwork is included.

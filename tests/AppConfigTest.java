@@ -50,7 +50,9 @@ public final class AppConfigTest {
         check(AppConfig.load(file)==120);AppConfig.save(file,140);
         java.util.Properties persisted=new java.util.Properties();FileInputStream input=new FileInputStream(file);
         try{persisted.load(input);}finally{input.close();}
-        check(persisted.size()==1&&"140".equals(persisted.getProperty("text_scale_percent")));
+        check(persisted.size()==2&&"140".equals(persisted.getProperty("text_scale_percent")));
+        AppConfig.saveLut(file,"SLFADE.CUB");check(AppConfig.load(file)==140&&AppConfig.lut(file).equals("SLFADE.CUB"));
+        AppConfig.save(file,120);check(AppConfig.lut(file).equals("SLFADE.CUB"));AppConfig.save(file,140);
         File backup=new File(file.getParentFile(),AppConfig.BACKUP);
         // Failed publication restores the previous config without rename-over-existing.
         card.failFrom=AppConfig.TEMP;

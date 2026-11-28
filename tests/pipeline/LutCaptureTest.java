@@ -34,7 +34,7 @@ public final class LutCaptureTest {
             check(sequence.rawStores==(scenario==2?1:0));
             if(scenario!=2)check(CameraSequence.DefaultDevelopFilter.output.releases==(scenario==3?0:1));
             if(scenario==0){
-                check(!result.recycled&&result.width<=300&&result.height<=200&&Bitmap.colourCreations==1);
+                check(!result.recycled&&result.width==640&&result.height==425&&Bitmap.colourCreations==1);
                 for(int y=0;y<result.height;y++)for(int x=0;x<result.width;x++)
                     check(result.getPixel(x,y)==LutNative.lastColours[y*result.width+x]);
                 int first=result.getPixel(0,0);LutNative.lastColours[0]=0;check(result.getPixel(0,0)==first);result.recycle();

@@ -14,5 +14,9 @@ public final class Bitmap {
         Bitmap b=new Bitmap(w,h);System.arraycopy(colours,0,b.pixels,0,colours.length);return b;
     }
     public int getPixel(int x,int y){if(recycled)throw new AssertionError("read after recycle");return pixels[y*width+x];}
+    public int getWidth(){return width;}
+    public int getHeight(){return height;}
+    public Config getConfig(){return Config.ARGB_8888;}
+    public void getPixels(int[] out,int offset,int stride,int x,int y,int w,int h){for(int row=0;row<h;row++)System.arraycopy(pixels,(y+row)*width+x,out,offset+row*stride,w);}
     public void recycle(){if(recycled)throw new AssertionError("bitmap double release");recycled=true;}
 }

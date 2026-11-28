@@ -10,11 +10,12 @@ final class DisplaySession {
     private final Listener listener;
     private Object display;
     private SonyGraphicsPrecision precision;
+    private boolean opened,images;
     DisplaySession(Handler ui,Listener listener){this.ui=ui;this.listener=listener;}
     void open(boolean sonyGraphics)throws Exception{
         // Capture Test's working 5R UI leaves framebuffer format and output
         // routing to the firmware. Plain Android widgets need neither override.
-        if(!sonyGraphics){listener.event("display_mode","plain_android sony_graphics=false");return;}
+        if(!sonyGraphics){opened=true;listener.event("display_mode","plain_android sony_graphics=false");return;}
         if(display!=null)return;
         try{
             listener.event("display_open_begin","thread="+Thread.currentThread().getName());
@@ -30,7 +31,7 @@ final class DisplaySession {
                 }
             });
             display.getClass().getMethod("setDisplayStatusListener",type).invoke(display,callback);
-            read();show();listener.event("display_open_done","");
+            opened=true;read();show();listener.event("display_open_done","");
         }catch(Exception e){close();throw e;}
     }
     private void read()throws Exception{
@@ -43,9 +44,25 @@ final class DisplaySession {
         for(int i=0;i<names.length;i++)if(type.getField(names[i]).getInt(null)==aspect){listener.aspect(values[i]);listener.event("display","device="+id+" physical_aspect="+values[i]);return;}
         listener.aspect(0);listener.event("display_unknown","aspect="+aspect);
     }
-    void show(){if(display!=null)try{display.getClass().getMethod("controlGraphicsOutputAll",boolean.class).invoke(display,true);}
-        catch(Exception e){listener.event("graphics_error",CameraSession.cause(e).toString());}}
+    void image(boolean visible){
+        if(!opened)return;images=visible;
+        if(visible)imagePrecision();
+        else if(display==null&&precision!=null)try{precision.release();precision=null;}
+        catch(Exception e){listener.event("precision_restore_error",CameraSession.cause(e).toString());}
+    }
+    private void imagePrecision(){
+        try{
+            if(precision==null)precision=new SonyGraphicsPrecision();precision.refresh();
+            listener.event("image_precision","requested=ABGR8888");
+        }catch(Exception e){listener.event("image_precision_unavailable",CameraSession.cause(e).toString());}
+    }
+    void show(){
+        if(display!=null)try{display.getClass().getMethod("controlGraphicsOutputAll",boolean.class).invoke(display,true);}
+        catch(Exception e){listener.event("graphics_error",CameraSession.cause(e).toString());}
+        if(opened&&images)imagePrecision();
+    }
     void close(){
+        opened=images=false;
         Object owner=display;display=null;
         if(precision!=null)try{precision.release();precision=null;}catch(Exception e){listener.event("precision_restore_error",CameraSession.cause(e).toString());}
         if(owner==null)return;

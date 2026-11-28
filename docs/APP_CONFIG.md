@@ -15,13 +15,13 @@ into the app config, and never replay such values from SD on launch.
 | --- | --- |
 | Capture text size | Implemented now: `text_scale_percent` |
 | App-drawn overlay visibility and grid choices | Save when implemented; native display/grid preferences, where used, still come from the camera |
-| Selected LUT | Save a stable library identity/digest when LUT selection is implemented; resolve missing entries through the library |
+| Selected LUT | Implemented in 0.1.32: `selected_lut`, a filename within `LUTLITE/LUTS/` or `@SLNEON` for the bundled look |
 | Original-colour vs approximate LUT live preview | Save the app's preview choice when implemented, not the temporary native colour/WB parameters used to produce it |
 | Graded-only / also save original / also save RAW | Save the app's output policy when implemented; this is distinct from copying native quality, size or storage-format parameters |
 | App-generated graded-shot review | Save its enable/duration choice when those controls are implemented |
 | Library/gallery presentation | Save user-facing sort/filter/info choices if those controls are added; not a last-photo reference or transient selection |
 
-Only text size is currently saved. The other rows define where existing planned
+Text size and selected LUT are currently saved. The other rows define where existing planned
 features' preferences belong; they add no new settings or speculative keys now.
 
 **Always obtain from the camera, not APP.CFG:** exposure mode, aperture, shutter
@@ -63,6 +63,7 @@ Example contents (a comment/date header is also written):
 
 ```properties
 text_scale_percent=120
+selected_lut=@SLNEON
 ```
 
 Allowed values are 80, 100, 120 and 140. The file is created on the first menu
@@ -72,7 +73,11 @@ missing keys or invalid percentages use 100%. A read failure uses the default
 and reports the problem without rewriting the file. To reset manually, delete
 `APP.CFG` and any `APP.BAK` while the app is closed.
 
-Reading and saving use a dedicated serial worker, not the UI/camera worker.
+Text-size reading and saving use a dedicated serial worker. LUT selection saves
+on the processing worker; startup reads selection during LUT preparation.
+All config operations synchronize on `AppConfig` so each read/modify/write retains
+the other app-owned preference. Missing/unloadable selected LUTs fall back to Neon
+with a diagnostic event, without overwriting the saved preference.
 Each save writes and syncs a same-directory `APP.TMP` file, moves an existing
 `APP.CFG` to `APP.BAK`, then publishes the temporary file to the now-unused
 `APP.CFG` name. Every rename targets an unused name. An older backup is removed

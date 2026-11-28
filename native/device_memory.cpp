@@ -141,6 +141,16 @@ extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Nat
     return e->NewStringUTF(reinterpret_cast<CachedLut*>(cache)->loadInfo.c_str());
 }
 extern "C" JNIEXPORT void JNICALL Java_io_github_englandlobster_lutcamera_Native_releaseDeviceLut(JNIEnv*,jclass,jlong cache){delete reinterpret_cast<CachedLut*>(cache);}
+extern "C" JNIEXPORT void JNICALL Java_io_github_englandlobster_lutcamera_Native_applyLutArgb(JNIEnv* e,jclass,jlong cache,jintArray colours){
+    try{
+        if(!cache||!colours)throw std::runtime_error("missing LUT or preview pixels");
+        jsize count=e->GetArrayLength(colours);
+        if(count<1||count>640*480)throw std::runtime_error("invalid sample preview size");
+        std::vector<jint> pixels(count);e->GetIntArrayRegion(colours,0,count,pixels.data());if(e->ExceptionCheck())return;
+        reinterpret_cast<CachedLut*>(cache)->lut.applyArgb(reinterpret_cast<uint32_t*>(pixels.data()),count);
+        e->SetIntArrayRegion(colours,0,count,pixels.data());
+    }catch(const std::exception& x){fail(e,x.what());}
+}
 extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Native_deviceLutCached(JNIEnv* e,jclass,jobject image,jlong cache){
     try{if(!cache)throw std::runtime_error("missing prepared LUT");CachedLut& c=*reinterpret_cast<CachedLut*>(cache);return e->NewStringUTF(applyImage(e,image,c.lut,&c.table,c.workers).c_str());}
     catch(const std::exception& x){fail(e,x.what());return nullptr;}
@@ -160,7 +170,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Nat
 extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Native_deviceLutArgb(JNIEnv* e,jclass,jobject image,jlong cache,jintArray colours,jint width,jint height){
     try{
         if(!cache)throw std::runtime_error("missing prepared LUT");
-        if(!colours||width<1||height<1||width>300||height>200||e->GetArrayLength(colours)!=width*height)
+        if(!colours||width<1||height<1||width>640||height>480||e->GetArrayLength(colours)!=width*height)
             throw std::runtime_error("invalid ARGB review geometry");
         CachedLut& c=*reinterpret_cast<CachedLut*>(cache);
         std::vector<jint> pixels(size_t(width)*height);

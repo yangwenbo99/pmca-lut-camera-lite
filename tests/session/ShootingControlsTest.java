@@ -224,12 +224,19 @@ public final class ShootingControlsTest {
             s.editControl("scene-mode",54);panel(l,54,ControlPanel.LIST);check(ex.magnified==0);s.editorAction(54,MenuKeys.OK,1,3);panel(l,54,ControlPanel.CLOSED);
             s.editControl("magnifier",53);panel(l,53,ControlPanel.CLOSED);barrier(s);check(ex.magnified==1);
             s.focus(true);barrier(s);check(ex.magnified==0);s.focus(false);
+            // The legacy lower-right soft key uses SK2, not CUSTOM1 or DELETE.
+            check(NativeBindings.candidate(513));Settings.custom.put(513,31);
+            ScalarInput.logical.put(513,1026);s.control(513,0,1,55);barrier(s);check(ex.magnified==1);
+            s.controlRelease(513);s.focus(true);barrier(s);s.focus(false);barrier(s);check(ex.magnified==0);
+            ScalarInput.logicUnavailable=true;s.control(513,0,1,56);barrier(s);check(ex.magnified==1);ScalarInput.logicUnavailable=false;
+            s.controlRelease(513);s.focus(true);barrier(s);s.focus(false);barrier(s);check(ex.magnified==0);
             Settings.custom.put(622,61);ex.camera.actual.set("focus-mode","manual");
             s.control(622,0,1,60);barrier(s);check(ex.magnified==1);s.focus(true);barrier(s);s.focus(false);
             ex.camera.actual.set("focus-mode","auto");s.control(622,0,1,61);panel(l,61,ControlPanel.POINT);
             s.dismissEditor(61);panel(l,61,ControlPanel.CLOSED);
             s.control(653,0,1,62);barrier(s);check(l.focusHeld);
         }finally{
+            ScalarInput.logicUnavailable=false;
             if(l.image!=null)l.image.recycle();s.close();CameraSessionTest.await(l.closed);
         }
         check(ex.camera.actual.get("iso-sensitivity").equals("0"));check(ex.camera.actual.get("aperture").equals("560"));
