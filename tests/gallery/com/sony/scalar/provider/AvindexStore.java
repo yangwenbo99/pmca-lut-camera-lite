@@ -6,6 +6,8 @@ public final class AvindexStore {
         public static final class Media {
             public static final Uri EXTERNAL_CONTENT_URI=null;
             public static int metadataCalls;
+            public static int deletes;public static boolean deleteResult=true;public static Runnable deletion;
+            public static boolean deleteImage(android.content.ContentResolver resolver,Uri uri,long id){deletes++;if(deletion!=null)deletion.run();return deleteResult;}
             public static final Map<String,Info> metadata=new HashMap<String,Info>();
             public static Info getImageInfo(String uri){metadataCalls++;return metadata.get(uri);}
         }

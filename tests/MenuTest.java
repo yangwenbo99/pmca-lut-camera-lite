@@ -44,6 +44,10 @@ public final class MenuTest {
         for(int id=SettingsMenu.SIZE_BASE;id<SettingsMenu.SIZE_BASE+6;id++)check(seen[id]);
         check(seen[SettingsMenu.MENU_SIZE]&&seen[SettingsMenu.ICON_SIZE]);
         check(seen[SettingsMenu.SAVE_ORIGINAL]&&seen[SettingsMenu.SAVE_RAW]);
+        check(seen[SettingsMenu.GALLERY_GRID]&&seen[SettingsMenu.GALLERY_OVERVIEW]);
+        check(menu.value(SettingsMenu.GALLERY_GRID,false,false).startsWith("4 x 4"));
+        menu.gallery(2,false,false);check(menu.value(SettingsMenu.GALLERY_GRID,false,false).startsWith("2 x 2")&&menu.value(SettingsMenu.GALLERY_OVERVIEW,false,false).startsWith("Off"));
+        menu.gallery(2,false,true);check(menu.value(SettingsMenu.GALLERY_GRID,false,false).contains("retry"));
         menu.outputs(true,false,false);check(menu.value(7,false,false).equals("Graded + original JPEG"));
         menu.outputs(false,true,false);check(menu.value(SettingsMenu.SAVE_RAW,false,false).startsWith("On"));
         check(menu.value(SettingsMenu.SAVE_ORIGINAL,false,false).startsWith("Off"));

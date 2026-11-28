@@ -18,6 +18,7 @@ public final class AppConfigTest {
         File root=new File(args[0]),file=new File(root,AppConfig.PATH);
         for(String part:(AppConfig.PATH+"/"+AppConfig.TEMP+"/"+AppConfig.BACKUP).split("/"))check(part.matches("[A-Z0-9]{1,8}(\\.[A-Z0-9]{1,3})?"));
         check(AppConfig.load(file)==100&&!file.exists());
+        check(AppConfig.galleryGrid(file)==4&&AppConfig.galleryOverview(file));
         NoOverwrite card=new NoOverwrite();
         for(int percent:new int[]{80,100,120,140,170,200,100}){
             AppConfig.save(file,percent,card);check(AppConfig.load(file)==percent);
@@ -50,10 +51,12 @@ public final class AppConfigTest {
         check(AppConfig.load(file)==120);AppConfig.save(file,140);
         java.util.Properties persisted=new java.util.Properties();FileInputStream input=new FileInputStream(file);
         try{persisted.load(input);}finally{input.close();}
-        check(persisted.size()==6&&"140".equals(persisted.getProperty("text_scale_percent")));
+        check(persisted.size()==8&&"140".equals(persisted.getProperty("text_scale_percent")));
+        AppConfig.saveGallery(file,5,false);
         AppConfig.saveScale(file,1,170);AppConfig.saveScale(file,2,200);
         AppConfig.saveLut(file,"SLFADE.CUB");check(AppConfig.load(file)==140&&AppConfig.lut(file).equals("SLFADE.CUB"));
         check(AppConfig.scale(file,1)==170&&AppConfig.scale(file,2)==200);
+        check(AppConfig.galleryGrid(file)==5&&!AppConfig.galleryOverview(file));
         check(!AppConfig.outputs(file)[0]&&!AppConfig.outputs(file)[1]);
         AppConfig.saveOutputs(file,true,false);AppConfig.saveLut(file,"SLFADE.CUB");AppConfig.saveScale(file,1,170);
         check(AppConfig.outputs(file)[0]&&!AppConfig.outputs(file)[1]&&AppConfig.scale(file,2)==200);
@@ -85,6 +88,10 @@ public final class AppConfigTest {
         try{AppConfig.save(file,80,card);throw new AssertionError();}catch(IOException expected){check(expected.getMessage().contains("back up"));}
         check(AppConfig.load(file)==100&&file.isFile()&&!temporary.exists());
         check(card.refused==0);
+        check(AppConfig.galleryGrid(file)==5&&!AppConfig.galleryOverview(file));
+        for(int size=2;size<=5;size++){AppConfig.saveGallery(file,size,true);check(AppConfig.galleryGrid(file)==size&&AppConfig.galleryOverview(file));}
+        try{AppConfig.saveGallery(file,6,true);throw new AssertionError();}catch(IllegalArgumentException expected){}
+        write(file,"gallery_grid=99\n");check(AppConfig.galleryGrid(file)==4&&AppConfig.galleryOverview(file));
         System.out.println("PASS SD app config: no-overwrite filesystem repeated saves, failed-publication rollback, backup recovery after interruption, CFG priority, explicit app-only keys, 8.3 paths, invalid values, failed-write preservation");
     }
 }

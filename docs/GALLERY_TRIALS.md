@@ -1,22 +1,38 @@
-# Gallery comparison — 0.1.42-gallery-thumb
+# Embedded gallery — 0.1.43-gallery
 
-Two APKs, both versionCode **43**, package `org.paulyang.pmcalutlite`, and the
-existing development signing identity. Install either as an update, in either
-order; they replace one another and share the SD preferences. No uninstall is
-needed. The version name and source manifest identify the strategy.
+The **embedded gallery is primary** after the Sony preview comparison showed no
+clear advantage. The release is versionCode **44**, package
+`org.paulyang.pmcalutlite`, with the existing signing identity; install as an
+update. Sony preview support remains an optional comparison build. The version
+name and source manifest identify the strategy.
 
 | APK suffix | Preview source | Camera lifecycle |
 | --- | --- | --- |
-| `gallery-thumb-sony` | Grid: EXIF thumbnail first, Sony screen nail fallback. Fit: `AvindexGraphics.getScreenNail()`. Zoom: full-JPEG regions | Release capture completely, open a camera-free gallery Activity; return waits for the decoder to finish, then starts capture again |
-| `gallery-thumb-embedded` | Grid: EXIF thumbnail first, MPF/sampled JPEG fallback. Fit: MPF/sampled JPEG. Zoom: full-JPEG regions | Keep the existing camera session open, block shooting while browsing, restore shooting on close |
+| `gallery-embedded` (primary) | Grid: EXIF thumbnail first, MPF/sampled JPEG fallback. Fit: MPF/sampled JPEG. Zoom: full-JPEG regions | Retain camera while browsing; confirmed deletion releases it and continues in a camera-free embedded gallery |
+| `gallery-sony` (optional) | Grid: EXIF thumbnail first, Sony screen nail fallback. Fit: `AvindexGraphics.getScreenNail()`. Zoom: full-JPEG regions | Release capture on entry; return waits for the worker, then starts capture again |
 
 The **Sony fit view has no file-preview fallback**, so success/failure there
 tests the Sony API. The grids now share an EXIF-thumbnail fast path. Both variants use Android's `BitmapRegionDecoder` on the full
 JPEG for zoom detail. The embedded variant never invokes the Sony preview decoder.
 Both list JPEGs from Sony's image database, including photos taken outside
-this app; original and graded JPEGs appear as separate entries. This trial
-provides a thumbnail grid and single-photo browser with full-source detail zoom. There is no photo
-modification or deletion.
+this app; original and graded JPEGs appear as separate entries. The gallery
+provides configurable thumbnail grids, full-source detail zoom and confirmed
+indexed deletion.
+
+## Layout and preferences
+
+**Settings → Display → Gallery tiles** cycles through **2×2, 3×3, 4×4 and 5×5**;
+the default is **4×4**. There are no tile numbers or image-count labels. The grid
+header identifies the selected file. The single-photo view has only a top line
+for the filename, magnification and image/detail information; the remaining
+height is available for the image, with no persistent button row or footer.
+
+**Settings → Display → Zoom position overview** defaults to **On**. A small
+full-image outline at the lower right shows the current viewport in yellow while
+zoomed. It follows pan, magnification, EXIF orientation and physical pixel aspect.
+**C1 (622)** toggles it within the gallery. Cameras without C1 can use Settings.
+Both preferences persist in `LUTLITE/CONFIG/APP.CFG` as `gallery_grid` and
+`gallery_overview`; unrelated app-preference saves preserve them.
 
 ## Database-first indexing
 
@@ -51,8 +67,8 @@ API reference: [Sony image columns](https://github.com/ma1co/OpenMemories-Framew
   Gallery entry is accepted by the camera worker only when idle.
 - At fit: **Left / counter-clockwise** goes to older photographs, and **Right /
   clockwise** goes to newer ones, stopping at the ends. Up follows Left; Down
-  follows Right except for the 5R grid shortcut. Touch Previous/swipe right goes
-  older; Next/swipe left goes newer. This reverses the earlier single-photo order;
+  follows Right except for the 5R grid shortcut. Swipe right goes
+  older; swipe left goes newer. This reverses the earlier single-photo order;
   grid movement remains spatial and zoom arrows still pan.
 - **A7 II C3** enters zoom from fit, or opens the selected photo from the grid.
   While zoomed, **C3 and AF/MF–AEL** each zoom out one step (divide by 1.25),
@@ -61,11 +77,10 @@ API reference: [Sony image columns](https://github.com/ma1co/OpenMemories-Framew
   combined-button code 638 and AEL/AF-MF aliases 532/533 are accepted in the gallery.
 - **5R Down** opens the grid from fit view. In the grid, Down moves one row down;
   while zoomed, it continues to pan. These physical mappings need camera confirmation.
-- **Grid** on screen opens the same 3×3 mode; it changes to **Photo** in the grid.
-  In the grid, **wheel** selects sequentially, **arrows** move across columns/rows,
-  **OK/Open** opens the selected photo, and **Previous/Next** changes pages.
+- In the grid, **wheel** selects sequentially, **arrows** move across columns/rows,
+  and **OK** opens the selected photo.
   Tap a thumbnail to open it, or swipe horizontally to change pages. Selection
-  stops at the catalog ends; the last page may contain fewer than nine photos.
+  stops at the catalog ends; the last page may be partly filled.
 - **OK** enters zoom at approximately 2× fit. While zoomed, **wheel** changes
   magnification from 1× to 32× fit and **arrows** pan. **OK** returns to fit.
 - **MENU while zoomed returns to fit**, cancelling pending detail reads. Holding
@@ -73,7 +88,8 @@ API reference: [Sony image columns](https://github.com/ma1co/OpenMemories-Framew
   to shooting. C3 and grid-key repeats/releases are also consumed across mode changes.
 - **PLAY, Back or half-press** returns to shooting from any gallery mode. The exit shutter gesture
   is consumed until release; it must not also take a photograph.
-- Touch: Previous, Zoom/Fit (Open in grid), Grid/Photo, Next, Retry and Back. Tap the image to toggle zoom;
+- **Delete (595)** or **5R Soft key B (513)** opens deletion confirmation.
+- Touch: tap the image to toggle zoom;
   swipe to browse at fit, or pan in zoom mode.
 - In the LUT sample preview, PLAY on 5R retains its existing comparison function.
 
@@ -81,7 +97,7 @@ C3 uses the public `ISV_KEY_CUSTOM3` code 659 from
 [ScalarInput declarations](https://github.com/ma1co/OpenMemories-Framework/blob/f8df3504d8684433a331ee869e64f67cc8be9730/stubs/src/main/jasmin/com/sony/scalar/sysutil/ScalarInput.j).
 Gallery shortcuts are intercepted before capture/menu routing in both APKs.
 
-At fit, the footer names the actual preview source and decoded dimensions. When
+At fit, the top line shows decoded preview dimensions beside the filename. When
 zoomed, it reports full-JPEG dimensions and detail sampling: **detail 1:1** means
 the region was decoded at source-pixel resolution (display magnification remains
 relative to fit). Lower zoom levels can use 1:2, 1:4, etc. to match the screen.
@@ -89,6 +105,35 @@ Portrait EXIF
 orientation and mirrored orientations are applied before fitting, including the
 active display's physical pixel aspect. The existing image precision requests
 are used for both viewers.
+
+## Confirmed deletion
+
+Deletion starts with **Cancel** selected. Use arrows/wheel to choose **Delete**,
+then OK, or tap the confirmation choice. MENU cancels; half-press cancels and
+returns to capture. No deletion happens on the initial Delete-key press. The
+confirmation states that **associated RAW is deleted too**: Sony's index treats
+the DCF RAW+JPEG pair as one content. A separately saved original JPEG remains a
+different entry.
+
+The embedded viewer releases capture after confirmation and opens a camera-free
+gallery using the same embedded preview source. This follows upstream fix
+`aa8c88c`: A7 II/A7R reports showed indexed deletion hanging until CameraEx was
+released. Ordinary embedded browsing still retains the camera. After deletion,
+stay in the camera-free gallery; returning to shooting starts a new session.
+
+The worker validates the exact canonical DCIM filename and unique indexed `_id`,
+then revalidates them immediately before calling
+`AvindexStore.Images.Media.deleteImage()`. Missing/ambiguous or changed entries
+are rejected rather than guessed. There is no direct file-deletion fallback.
+The result and JPEG/RAW disappearance are checked. Errors leave the list intact
+and are logged; dismiss the message and reopen the gallery to refresh if the
+camera only partly completed the operation. Successful deletion repairs selection,
+clears index-keyed thumbnails, and handles deletion of the last photo.
+
+Confirmation preparation, decoding and deletion share one serial worker. Camera
+release and decoder drain both complete before the camera-free handoff; returning
+from that Activity drains deletion/decoding before starting capture. Recreating
+the Activity does not replay the confirmed deletion payload.
 
 ## Resource and lifecycle behaviour
 
@@ -112,17 +157,17 @@ Only the visible page is loaded, selected cell first, through the same serial
 worker used for single-photo/detail decoding. Each cell appears as it completes;
 navigation does not wait for the page. A page change or grid/photo switch cancels
 queued intent, and stale in-flight results are recycled before the latest view
-is loaded. Failed cells show **Unavailable / Retry**, and Retry reloads only the
-selected cell. There is no automatic retry loop.
+is loaded. Failed cells show **Unavailable**; reopen the gallery to retry.
 
-An in-memory cache retains at most 18 thumbnails (two nine-photo pages), with
-visible cells protected from eviction. At the decode cap this is at most 3.375 MiB
+An in-memory cache retains at most two pages (32 thumbnails at the default 4×4,
+up to 50 at 5×5), with visible cells protected from eviction. At the decode cap
+the largest grid retains at most 9.375 MiB
 of retained ARGB pixel data, plus object overhead and temporary decoding buffers.
 The cache survives grid/photo switches but is freed on gallery close; no persistent
 SD cache or off-page preloading is added. Opening the selected photo loads its
 normal fit preview; zoom then loads full-JPEG detail as before.
 
-The first uncached page still resolves up to nine filenames and reads their EXIF
+The first uncached page resolves up to one page of filenames and reads their EXIF
 metadata/thumbnails. Files using the fallback still pay the larger preview-read
 cost. Compare cold-page population, rapid selection and warm-page revisits
 separately; the two grids now use the same source whenever EXIF thumbnails work.
@@ -136,8 +181,8 @@ as selection changes, so filenames never describe a different displayed image.
 The current fit preview stays visible while a detail region loads. Zoom/pan
 invalidates the old region immediately; stale results are recycled, with only
 the latest requested view decoded next. Returning to fit cancels pending detail.
-Retry while zoomed retries the current region without resetting zoom/pan. Failed
-or unavailable region decoding leaves the preview visible and reports the error.
+Changing zoom/pan requests a new region. Failed or unavailable region decoding
+leaves the preview visible and reports the error.
 
 Each decoded bitmap is capped at a 1920-pixel long edge and 2,073,600 pixels, with
 power-of-two sampling. Detail reads map the visible viewport through EXIF
@@ -147,10 +192,10 @@ failure paths. Besides the small grid cache, only the fit preview and current de
 rotation can temporarily require one extra region bitmap. No whole-image
 full-resolution bitmap is allocated. An embedded preview read is capped at 4 MiB.
 
-The embedded viewer returns to capture without waiting for its file read, but
-another gallery cannot open until that old reader drains. The Sony viewer waits
-for its native decoder before starting a new camera session. Backgrounding the
-Sony viewer drains and finishes it. Sony API availability, same-process camera
+The embedded viewer dismisses immediately, but shooting remains gated and another
+gallery cannot open until its old worker drains. The camera-free viewer waits
+for its worker before starting a new camera session. Backgrounding that
+viewer drains and finishes it. Sony API availability, same-process camera
 reopening, display precision and return latency still require A7 II/5R testing.
 
 ## Native-playback handoff: skipped
@@ -168,11 +213,11 @@ References:
 - [PMCADemo PlaybackActivity](https://github.com/ma1co/PMCADemo/blob/master/app/src/main/java/com/github/ma1co/pmcademo/app/PlaybackActivity.java)
 - [Earlier handoff investigation](SIMPLE_REVIEW.md#requested-native-playback-and-processing-speed)
 
-## Camera comparison
+## Camera checks
 
-For each APK on each body, open a landscape and portrait JPEG; note the source
-and dimensions shown. Enter the grid with the physical shortcut and the touch
-button. Compare first-page population, wheel/arrow responsiveness while cells
+On each body, open a landscape and portrait JPEG; note the dimensions shown.
+Enter the grid with the physical shortcut. Check each grid size, default 4×4 and
+persistence across restart. Compare first-page population, wheel/arrow responsiveness while cells
 load, opening a photo, and returning to a cached page. Check thumbnail orientation
 and appearance against the opened photo, including graded images. Try rapid page changes,
 the partly filled last page, and half-press while thumbnails are loading.
@@ -185,10 +230,14 @@ aligned with the preview on portrait images and that rapid panning settles on
 the latest view. Return to fit while detail is loading, then zoom again. Finally,
 return with half-press, release it, then take another shot. Repeat gallery entry
 and return several times. Compare time to first photo and time back to shooting.
-Retry is available for a photo not yet present in Sony's index or a failed read.
+Check the overview at all pan edges and portrait orientations; toggle it using
+C1 and Settings and restart to verify persistence. Test cancellation and confirmed
+deletion of a disposable JPEG, a RAW+JPEG pair and the last listed photo. Check
+native playback/database consistency and return-to-shooting after deletion.
+On-camera deletion behaviour and the new UI still require acceptance.
 
 Logs: `LUTLITE/DIAG/TEST0.TXT` and `TEST1.TXT` contain capture, embedded-gallery and
-Sony handoff events. The camera-free Sony viewer logs to
+camera-release handoff events. The camera-free viewer (either preview source) logs to
 `LUTLITE/GALDIAG/TEST0.TXT` and `TEST1.TXT` to avoid concurrent journal ownership.
 Events include `gallery_request`, `gallery_launch`, `gallery_source`, `gallery_load`,
 `gallery_leave`, `gallery_drained` and `gallery_return`. High-resolution zoom adds
@@ -205,19 +254,21 @@ The EXIF path logs `gallery_exif_thumbnail` (encoded bytes and metadata/thumbnai
 read time), `gallery_exif_fallback` on failure, and `gallery_source` with
 `source=EXIF thumbnail` plus decoded dimensions. These distinguish fast-path hits
 from the larger preview fallback without guessing from the thumbnail appearance.
+Deletion adds `gallery_delete_handoff` and `gallery_delete`; preference saves use
+`gallery_config_save` (or `gallery_config_error` in the camera-free viewer).
 
 ## Build and checks
 
 ```sh
-GALLERY_MODE=sony bash build.sh --release
-GALLERY_MODE=embedded bash build.sh --release
+bash build.sh --release
 ```
 
-Default is `embedded`. Build the variants sequentially because the existing native
+Default and primary release is `embedded`. An optional comparison can be built
+with `GALLERY_MODE=sony bash build.sh --release`. Build variants sequentially because the existing native
 build directories are shared. Generated `GalleryBuild.java`, APK version name and
 `SOURCES.json` all derive from the validated mode. APK filenames are
-`dist/PMCALutCameraLite-0.1.42-gallery-thumb-sony.apk` and
-`dist/PMCALutCameraLite-0.1.42-gallery-thumb-embedded.apk`.
+`dist/PMCALutCameraLite-0.1.43-gallery-embedded.apk` (primary) and
+`dist/PMCALutCameraLite-0.1.43-gallery-sony.apk` (optional).
 
 Host tests cover MPF bounds/bytes, both TIFF byte orders, all EXIF orientation
 values, missing MPF, DCF ordering/path boundaries, zoom/pan geometry, physical pixel
@@ -227,7 +278,7 @@ resolution/cache, filename matching, metadata/cursor cleanup, empty indexes,
 fallback on query failure, and screen-nail ID reuse without another query.
 Grid tests exercise row/rotary/touch navigation and partial pages, shortcut contexts
 and held-key isolation, the actual worker's selected-first/visible-only loading,
-failed-cell retry, cache reuse/eviction, rendered selection, stale-page disposal
+failed-cell placeholders, cache reuse/eviction, rendered selection, stale-page disposal
 and close/drain ordering. Both preview loaders are checked against the smaller
 thumbnail decode cap. Actual thumbnail quality, speed and keys need camera tests.
 EXIF fast-path tests use Android test doubles to verify that both variants skip
@@ -237,6 +288,10 @@ The firmware EXIF parser and its performance require camera testing.
 Binding tests exercise physical/Android arrow codes, rotary pulses/MULTIPLE,
 touch directions, contextual C3/AEL aliases, MENU-to-fit during an active detail
 read, simultaneous/held-key releases, and half-press return to capture.
+New checks cover grid sizes 2–5, overview drawing/edge positions/C1 persistence
+callbacks, SD-preference preservation, exact/unique delete targets, changed IDs,
+default/MENU cancellation, failed deletion, decoder serialization, camera-release
+transfer without an early delete, one-shot confirmed payloads and close/drain ordering.
 Detail tests cover all eight EXIF crop mappings, fractional/edge bounds, source-pixel
 sampling and memory caps. Android test doubles exercise the actual loader's
 region-only decode and cleanup on decode/rotation failures, plus the actual

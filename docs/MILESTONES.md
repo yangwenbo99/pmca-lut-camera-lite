@@ -54,6 +54,11 @@ zoomed, and MENU returns zoom to fit. Held-key releases stay consumed across mod
 thumbnail in both variants, falling back to the existing preview source when
 absent or unusable. The supplied camera JPEG has a 160×120 / 12,246-byte thumbnail;
 on-camera speed and quality of this new path remain to be checked.
+**0.1.43-gallery** makes embedded previews primary, adds 2×2–5×5 grids (4×4
+default), removes numbering and bottom viewing controls, and adds a persisted
+zoom overview with gallery C1 toggle. Confirmed indexed deletion releases the
+camera before entering a camera-free embedded gallery; RAW+JPEG pairs go together.
+The redesign and deletion still require camera acceptance.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -85,7 +90,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-the two `dist/PMCALutCameraLite-0.1.42-gallery-thumb-*.apk` trials; their camera acceptance is pending. Prior
+the primary `dist/PMCALutCameraLite-0.1.43-gallery-embedded.apk`; camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |

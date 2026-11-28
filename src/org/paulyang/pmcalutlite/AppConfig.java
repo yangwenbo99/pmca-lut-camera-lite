@@ -11,6 +11,14 @@ final class AppConfig {
     static final String[] SCALES={"text_scale_percent","menu_scale_percent","icon_scale_percent"};
     static final int[] PERCENTS={80,100,120,140,170,200};
     static final String ORIGINAL="save_original_jpeg",RAW="save_raw";
+    static final String GRID="gallery_grid",OVERVIEW="gallery_overview";
+    private static int grid(Properties values){try{int n=Integer.parseInt(values.getProperty(GRID,"4"));return n>=2&&n<=5?n:4;}catch(NumberFormatException e){return 4;}}
+    static synchronized int galleryGrid(File file)throws IOException{return grid(read(file));}
+    static synchronized boolean galleryOverview(File file)throws IOException{return Boolean.parseBoolean(read(file).getProperty(OVERVIEW,"true"));}
+    static synchronized void saveGallery(File file,int grid,boolean overview)throws IOException{
+        if(grid<2||grid>5)throw new IllegalArgumentException("Unsupported gallery grid");
+        Properties values=read(file);values.setProperty(GRID,String.valueOf(grid));values.setProperty(OVERVIEW,String.valueOf(overview));publish(file,values,RENAME);
+    }
     interface Rename {boolean move(File from,File to);}
     private static final Rename RENAME=new Rename(){public boolean move(File from,File to){return from.renameTo(to);}};
     static boolean valid(int percent){for(int value:PERCENTS)if(value==percent)return true;return false;}
@@ -64,6 +72,7 @@ final class AppConfig {
             Properties values=new Properties();
             for(int kind=0;kind<SCALES.length;kind++)values.setProperty(SCALES[kind],String.valueOf(percent(source,kind)));
             values.setProperty("selected_lut",source.getProperty("selected_lut","@SLNEON"));
+            values.setProperty(GRID,String.valueOf(grid(source)));values.setProperty(OVERVIEW,source.getProperty(OVERVIEW,"true"));
             boolean original=Boolean.parseBoolean(source.getProperty(ORIGINAL));
             values.setProperty(ORIGINAL,String.valueOf(original));values.setProperty(RAW,String.valueOf(!original&&Boolean.parseBoolean(source.getProperty(RAW))));
             FileOutputStream output=new FileOutputStream(temporary);

@@ -12,7 +12,7 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current trial: 0.1.42-gallery-thumb.** Both [gallery comparison APKs](docs/GALLERY_TRIALS.md) now try tiny EXIF thumbnails first for faster grid loading, with larger-preview fallback. They include corrected photo navigation, A7 II C3 zoom bindings, MENU-to-fit, a 3×3 cached grid, Sony database indexing and full-JPEG detail zoom through 32× fit. Fit-view sources remain Sony previews with camera release or embedded previews with the camera retained. Also included: [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
+**Current release: 0.1.43-gallery-embedded.** The [embedded gallery](docs/GALLERY_TRIALS.md) is now primary: configurable **2×2–5×5 grids (default 4×4)**, EXIF-first thumbnails without numbering, a larger button-free photo area, top-line image information, a zoom-position overview and confirmed deletion. Settings → Display configures the grid and overview; gallery C1 toggles the overview. Deletion releases the camera first and removes associated RAW with the JPEG. Full-JPEG zoom reaches 32× fit. Also included: [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
 Includes [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
 following [focus-area alias selection and readback](docs/FOCUS2.md),
 following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
@@ -54,7 +54,7 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.42-gallery-thumb-embedded.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.43-gallery-embedded.apk` (run from the repository root).
 Use `GALLERY_MODE=sony bash build.sh --release` for the separate Sony-API trial.
 See [controls and comparison instructions](docs/GALLERY_TRIALS.md).
 

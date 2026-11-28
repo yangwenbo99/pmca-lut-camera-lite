@@ -5,6 +5,9 @@
   `e1829c9ce02f441e4c2c9a49f1ee6d6d0aad375a`. Reused native engine, Java wrappers
    and their paths are documented in `docs/PROVENANCE.md`. Gallery trials also adapt
    its GPL MPF/EXIF preview reader and synthetic tests. Full license: `LICENSE`.
+   The indexed gallery deletion protocol follows its GPL `PhotoDelete.java`
+   at revision `aa8c88cefd6115f2210a127306335972a309b33d`, including releasing
+   the capture camera before deletion. Lite's target validation and UI are local.
 - **Capture Test 0.4 and Lite 0.1.9**: independently authored GPL sources from
   the working tree accompanying that revision. Exact delivered-build source
   hashes are retained in `docs/baseline/0.1.9-original-build.json`.

@@ -16,6 +16,7 @@ public final class GalleryIndexTest {
         public boolean moveToNext(){if(fail)throw new IllegalStateException("cursor fixture");return ++at<rows.length;}
         public String getString(int column){return (String)rows[at][column];}
         public int getInt(int column){return ((Integer)rows[at][column]).intValue();}
+        public long getLong(int column){return ((Number)rows[at][column]).longValue();}
         public void close(){if(closed)throw new AssertionError("double close");closed=true;}
     }
     static void check(boolean ok){if(!ok)throw new AssertionError();}

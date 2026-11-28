@@ -3,7 +3,6 @@ package org.paulyang.pmcalutlite;
 import android.content.Context;
 import android.graphics.*;
 import android.os.*;
-import android.widget.LinearLayout;
 import com.sony.scalar.provider.AvindexStore;
 import com.sony.scalar.provider.AvindexStore.Images.Media;
 import java.io.*;
@@ -34,6 +33,7 @@ public final class GalleryGridWorkerTest {
         final boolean[] drained={false};GalleryView view=new GalleryView(context,false,100,new GalleryView.Host(){
             public void close(boolean shutter){}public void image(){}public void event(String name,String detail){}
         });
+        view.preferences(3,true,null);
         try{
             view.start();ui();idle(view);Bitmap fit=(Bitmap)field(view,"image");
             BitmapFactory.failFile="DSC00003.JPG";
@@ -43,13 +43,14 @@ public final class GalleryGridWorkerTest {
             for(Bitmap thumb:cache(view).values())if(thumb!=null)check(thumb.width<=256&&thumb.height<=256&&(long)thumb.width*thumb.height<=49152);
             Object picture=field(view,"picture");Method draw=picture.getClass().getDeclaredMethod("onDraw",Canvas.class);draw.setAccessible(true);
             Canvas canvas=new Canvas();draw.invoke(picture,canvas);check(canvas.rectangles==9&&canvas.bitmaps==8&&canvas.selected==1);
+            for(String label:canvas.texts)check(!label.matches("[0-9]+"));
             BitmapFactory.failFile=null;view.action(MenuKeys.RIGHT,2,false);
-            ((LinearLayout)view.children.get(3)).children.get(4).performClick();idle(view);check(cache(view).get(2)!=null);
+            check(view.children.size()==2); // Only the filename/info header and photo region.
             List<Bitmap> firstPage=new ArrayList<Bitmap>(cache(view).values());
             int before=BitmapFactory.paths.size();view.action(MenuKeys.DOWN,9,true);idle(view);
             check((Integer)field(view,"selected")==11&&BitmapFactory.paths.size()==before+9&&BitmapFactory.paths.get(before).endsWith("DSC00012.JPG"));
             view.action(MenuKeys.DOWN,9,true);idle(view);check(cache(view).size()==18);
-            for(Bitmap thumb:firstPage)check(thumb.recycled); // Two-page cache evicts the older page.
+            for(Bitmap thumb:firstPage)if(thumb!=null)check(thumb.recycled); // Two-page cache evicts the older page.
             before=BitmapFactory.paths.size();view.action(MenuKeys.DOWN,12,true);idle(view);
             check((Integer)field(view,"selected")==27&&BitmapFactory.paths.size()==before+1&&cache(view).size()==18);
             canvas=new Canvas();draw.invoke(picture,canvas);check(canvas.rectangles==1&&canvas.bitmaps==1);
@@ -67,7 +68,7 @@ public final class GalleryGridWorkerTest {
             view.dispose(new Runnable(){public void run(){drained[0]=true;}});
             check(!drained[0]&&cache(view).isEmpty());for(Bitmap thumb:retained)if(thumb!=null)check(thumb.recycled);
             unblock();ui();check(BitmapFactory.decoded.get(BitmapFactory.decoded.size()-1).recycled);ui();check(drained[0]);
-            System.out.println("PASS actual grid worker: visible-only/selected-first decoding, partial pages, failed-cell retry, bounded cache/reuse, drawn selection, stale-page disposal, key-repeat isolation and decoder-drained close");
+            System.out.println("PASS actual grid worker: visible-only/selected-first decoding, partial pages, failed-cell placeholder, bounded cache/reuse, drawn selection, stale-page disposal, key-repeat isolation and decoder-drained close");
         }finally{if(BitmapFactory.release!=null)BitmapFactory.release.countDown();view.dispose(null);}
     }
 }

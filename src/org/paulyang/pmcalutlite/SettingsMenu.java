@@ -7,6 +7,7 @@ final class SettingsMenu {
     static final int DIALS=BINDINGS+NativeBindings.KEYS.length,DISPLAY=DIALS+1;
     static final int MENU_SIZE=69,ICON_SIZE=70;
     static final int SAVE_ORIGINAL=71,SAVE_RAW=72;
+    static final int GALLERY_GRID=73,GALLERY_OVERVIEW=74;
     static final int APERTURE=60,SHUTTER=61,EV=62,FOCUS_AREA=63,FOCUS_POINT=64,FACE=65,FLASH=66,FLASH_EV=67,CANCEL_CAPTURE=68;
     static final int CAPTURE_CATEGORY=100,LUT_CATEGORY=101,DISPLAY_CATEGORY=102,CONTROLS_CATEGORY=103,TOOLS_CATEGORY=104,SIZE_BASE=110;
     private static final int ROOT=0,CAPTURE_PAGE=1,DISPLAY_PAGE=3,CONTROLS_PAGE=4,SIZE_PAGE=6,BINDINGS_PAGE=7,EXPOSURE_PAGE=8;
@@ -15,7 +16,7 @@ final class SettingsMenu {
         {EXIT,CAPTURE_CATEGORY,LUT_CATEGORY,DISPLAY_CATEGORY,CONTROLS_CATEGORY,TOOLS_CATEGORY},
         {MODE,EXPOSURE,ISO,WB,FOCUS,FOCUS_AREA,FOCUS_POINT,FACE,13,METERING,FLASH,FLASH_EV,REFRESH,CANCEL_CAPTURE},
         {4,5,CLEAR,6,7,SAVE_ORIGINAL,SAVE_RAW,17},
-        {TEXT_SIZE,MENU_SIZE,ICON_SIZE,15,DISPLAY},
+        {TEXT_SIZE,MENU_SIZE,ICON_SIZE,15,DISPLAY,GALLERY_GRID,GALLERY_OVERVIEW},
         {ASSIGNMENTS,DIALS,REFRESH},
         {CLEAR,RENDERER,TIMING,19,18},
         {SIZE_BASE,SIZE_BASE+1,SIZE_BASE+2,SIZE_BASE+3,SIZE_BASE+4,SIZE_BASE+5},
@@ -55,6 +56,8 @@ final class SettingsMenu {
     private int sizeKind;
     private boolean configReady,configSaving,configFailed;
     private boolean saveOriginal,saveRaw,outputFailed;
+    private int galleryGrid=4;private boolean galleryOverview=true,galleryFailed;
+    void gallery(int grid,boolean overview,boolean failed){galleryGrid=grid;galleryOverview=overview;galleryFailed=failed;}
     void outputs(boolean original,boolean raw,boolean failed){saveOriginal=original;saveRaw=raw;outputFailed=failed;}
     void snapshot(CameraSettings value){snapshot=value;}
     void geometry(String value){geometry=value;}
@@ -102,6 +105,7 @@ final class SettingsMenu {
         }
     }
     String label(int index){
+        if(index==GALLERY_GRID)return "Gallery tiles";if(index==GALLERY_OVERVIEW)return "Zoom position overview";
         if(index==SAVE_ORIGINAL)return "Save original JPEG";if(index==SAVE_RAW)return "Save RAW";
         if(index==MENU_SIZE)return "Menu text size";if(index==ICON_SIZE)return "Icon size";
         if(index>=SIZE_BASE)return AppConfig.PERCENTS[index-SIZE_BASE]+"%";
@@ -110,6 +114,8 @@ final class SettingsMenu {
         return index<BINDINGS?ITEMS[index][0]:index==DISPLAY?"Display geometry":index==DIALS?"Native dial preferences":NativeBindings.LABELS[index-BINDINGS];
     }
     String value(int index,boolean measuring,boolean clearing){
+        if(index==GALLERY_GRID||index==GALLERY_OVERVIEW)return !configReady?"Loading SD config...":
+            (index==GALLERY_GRID?galleryGrid+" x "+galleryGrid:galleryOverview?"On":"Off")+" / "+(galleryFailed?"Not saved / OK: retry":index==GALLERY_GRID?"OK: cycle 2, 3, 4, 5":"OK: toggle / gallery C1");
         if(index==7)return saveOriginal?"Graded + original JPEG":saveRaw?"Graded JPEG + RAW":"Graded JPEG only";
         if(index==SAVE_ORIGINAL||index==SAVE_RAW)return !configReady?"Loading SD config...":
             ((index==SAVE_ORIGINAL?saveOriginal:saveRaw)?"On":"Off")+" / "+(configSaving?"Saving to SD...":outputFailed?"Not saved / OK: retry":"OK: toggle / one extra format");
