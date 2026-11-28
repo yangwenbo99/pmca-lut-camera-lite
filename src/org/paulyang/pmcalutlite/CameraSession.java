@@ -33,6 +33,7 @@ final class CameraSession {
     private interface Operation {void run()throws Exception;}
     interface LutTask {void run(LutCapture capture)throws Exception;void done(String error);}
     interface OutputChange {void done(String error);}
+    interface GalleryChange {void done(String error);}
     private interface Callback {void call(Object[] args)throws Exception;}
     private final Context context;
     private final Listener listener;
@@ -46,6 +47,7 @@ final class CameraSession {
     private boolean preparing,prepared,opened,focusHeld,waitingPreview,automaticPreview;
     private boolean waitingRearm;
     private boolean lutBusy;
+    private boolean browsing;
     private int rearmShot;
     private Object shutterCallback,previewCallback;
     private final CameraSettingsReader settingsReader=new CameraSettingsReader();
@@ -514,6 +516,19 @@ final class CameraSession {
             }});
         }});
     }});}
+    void gallery(final boolean open,final GalleryChange done){
+        if(closing||released){done.done("Camera session is closed.");return;}
+        submit("gallery",new Operation(){public void run(){
+            if(closing){done.done("Camera session is closing.");return;}
+            if(open){
+                if(!readyForInput||!attempt.available()||lutBusy||browsing){done.done("Camera is busy; try again when ready.");return;}
+                browsing=true;readyForInput=false;readyGeneration++;publishViewfinder();
+                if(controls!=null)controls.menu(true);
+                stage("Gallery","Capture paused while browsing");
+            }else if(browsing){browsing=false;if(controls!=null)controls.menu(false);ready();}
+            done.done(null);
+        }});
+    }
     void close(){closing=true;readyForInput=false;submit("close",new Operation(){public void run()throws Exception{
         event("close_request","pending="+attempt.pending()+" lut_busy="+lutBusy);if(!lutBusy)attempt.close();
     }});}

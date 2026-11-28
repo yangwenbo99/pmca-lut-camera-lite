@@ -1,0 +1,129 @@
+package org.paulyang.pmcalutlite;
+
+import android.content.Context;
+import android.graphics.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.io.File;
+import java.util.*;
+import java.util.concurrent.*;
+
+/** One current bitmap and one coalesced read; no photo or camera work on UI thread. */
+final class GalleryView extends LinearLayout {
+    interface Host extends GalleryLoader.Events {void close(boolean shutter);void image();}
+    private final Host host;
+    private final Handler ui=new Handler();
+    private final ExecutorService io=Executors.newSingleThreadExecutor();
+    private final GalleryLoader loader;
+    private final TextView title,message;
+    private final Picture picture;
+    private final Button zoomButton;
+    private final GalleryTransform transform=new GalleryTransform();
+    private List<File> files=Collections.emptyList();
+    private Bitmap image;
+    private int selected,request;
+    private boolean reading,closed,zooming,started;
+    private float pixelAspect=1;
+    private String source="";
+    GalleryView(Context context,boolean sony,int percent,final Host host){
+        super(context);this.host=host;loader=new GalleryLoader(context,sony,host);setOrientation(VERTICAL);setBackgroundColor(Color.BLACK);
+        title=text(18);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);addView(title,new LayoutParams(-1,34));
+        picture=new Picture(context);addView(picture,new LayoutParams(-1,0,1));
+        message=text(14);message.setMaxLines(2);addView(message,new LayoutParams(-1,42));
+        LinearLayout buttons=new LinearLayout(context);addView(buttons,new LayoutParams(-1,44));
+        button(buttons,"Previous",new OnClickListener(){public void onClick(View v){browse(-1);}});
+        zoomButton=button(buttons,"Zoom",new OnClickListener(){public void onClick(View v){toggleZoom();}});
+        button(buttons,"Next",new OnClickListener(){public void onClick(View v){browse(1);}});
+        button(buttons,"Retry",new OnClickListener(){public void onClick(View v){request();}});
+        button(buttons,"Back",new OnClickListener(){public void onClick(View v){host.close(false);}});
+        UiText.scale(this,percent);title.setText("Gallery / "+(sony?"Sony API / camera closed":"Embedded preview / camera open"));message.setText("Reading DCIM...");
+    }
+    private TextView text(int size){TextView text=new TextView(getContext());UiText.style(text,size);text.setTextColor(Color.WHITE);text.setPadding(6,0,6,0);text.setGravity(Gravity.CENTER_VERTICAL);text.setIncludeFontPadding(false);return text;}
+    private Button button(LinearLayout row,String label,OnClickListener click){Button b=new Button(getContext());UiText.style(b,16);b.setText(label);b.setFocusable(false);b.setOnClickListener(click);row.addView(b,new LayoutParams(0,-1,1));return b;}
+    void start(){
+        if(started||closed)return;started=true;
+        io.execute(new Runnable(){public void run(){
+            List<File> found=Collections.emptyList();String failure=null;
+            try{found=GalleryFiles.scan(Environment.getExternalStorageDirectory());}catch(Exception e){failure=e.toString();}
+            final List<File> entries=found;final String error=failure;
+            ui.post(new Runnable(){public void run(){if(closed)return;files=entries;
+                host.event("gallery_list","count="+files.size()+" error="+error);
+                if(error!=null)message.setText(error);else if(files.isEmpty())message.setText("No DCF JPEG photos in DCIM / Back: capture");else request();
+            }});
+        }});
+    }
+    void geometry(float value){pixelAspect=value;picture.invalidate();}
+    void action(int action,int count,boolean rotary){
+        if(closed)return;count=Math.max(1,Math.min(12,count));
+        if(action==MenuKeys.BACK||action==MenuKeys.CLOSE){host.close(action==MenuKeys.CLOSE);return;}
+        if(action==MenuKeys.OK){toggleZoom();return;}
+        if(zooming){
+            if(rotary)transform.zoom(action==MenuKeys.UP?-count:count);
+            else if(action==MenuKeys.LEFT)transform.pan(-count,0);else if(action==MenuKeys.RIGHT)transform.pan(count,0);
+            else if(action==MenuKeys.UP)transform.pan(0,-count);else if(action==MenuKeys.DOWN)transform.pan(0,count);
+            help();picture.invalidate();
+        }else if(action==MenuKeys.LEFT||action==MenuKeys.UP)browse(-count);else if(action==MenuKeys.RIGHT||action==MenuKeys.DOWN)browse(count);
+    }
+    private void toggleZoom(){
+        if(image==null||closed)return;zooming=!zooming;transform.reset();if(zooming)transform.zoom(3);help();picture.invalidate();
+    }
+    private void browse(int delta){
+        if(closed||files.isEmpty())return;int next=Math.max(0,Math.min(files.size()-1,selected+delta));
+        if(next!=selected){selected=next;request();}
+    }
+    private void clear(){picture.invalidate();if(image!=null){image.recycle();image=null;}}
+    private void request(){
+        if(closed||files.isEmpty())return;request++;clear();zooming=false;transform.reset();zoomButton.setText("Zoom");
+        title.setText((selected+1)+" / "+files.size()+"  "+files.get(selected).getParentFile().getName()+"/"+files.get(selected).getName());
+        message.setText("Loading preview... / MENU or half-press: capture");schedule();
+    }
+    private void schedule(){
+        if(closed||reading||files.isEmpty())return;reading=true;
+        final File file=files.get(selected);final int token=request;
+        io.execute(new Runnable(){public void run(){
+            GalleryLoader.Image result=null;String failure=null;long start=SystemClock.elapsedRealtime();
+            try{result=loader.load(file);}catch(Exception e){failure=CameraSession.cause(e).toString();}catch(OutOfMemoryError e){failure="Not enough memory for this preview";}
+            final GalleryLoader.Image loaded=result;final String error=failure;
+            host.event("gallery_load","file="+file.getName()+" ms="+(SystemClock.elapsedRealtime()-start)+" error="+error);
+            ui.post(new Runnable(){public void run(){
+                reading=false;
+                if(closed||token!=request){if(loaded!=null)loaded.bitmap.recycle();if(!closed)schedule();return;}
+                if(error!=null){message.setText(error+" / Retry or browse another photo");return;}
+                image=loaded.bitmap;source=loaded.source;host.image();help();picture.invalidate();
+            }});
+        }});
+    }
+    private void help(){
+        zoomButton.setText(zooming?"Fit":"Zoom");
+        message.setText(source+" / "+(image==null?"":image.getWidth()+"x"+image.getHeight())+" / "+String.format(Locale.US,"%.2fx",transform.zoom)+" preview\n"+
+            (zooming?"Wheel: zoom / arrows: pan / OK: fit / half-press: capture":"Wheel/arrows: browse / OK: zoom / half-press: capture"));
+    }
+    /** Drains the active native read before a Sony-mode return can reopen CameraEx. */
+    void dispose(final Runnable done){
+        if(closed)return;closed=true;request++;clear();message.setText("Closing gallery / waiting for preview read...");
+        io.execute(new Runnable(){public void run(){ui.post(new Runnable(){public void run(){if(done!=null)done.run();}});}});io.shutdown();
+    }
+    private final class Picture extends View {
+        private final Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG|Paint.DITHER_FLAG);
+        private final float[] bounds=new float[4];private final RectF destination=new RectF();
+        private float touchX,touchY;
+        Picture(Context context){super(context);}
+        @Override protected void onDraw(Canvas canvas){
+            canvas.drawColor(Color.BLACK);if(image==null)return;
+            transform.into(image.getWidth(),image.getHeight(),getWidth(),getHeight(),pixelAspect,bounds);
+            destination.set(bounds[0],bounds[1],bounds[2],bounds[3]);canvas.drawBitmap(image,null,destination,paint);
+        }
+        @Override public boolean onTouchEvent(MotionEvent event){
+            if(event.getAction()==MotionEvent.ACTION_DOWN){touchX=event.getX();touchY=event.getY();return true;}
+            if(event.getAction()==MotionEvent.ACTION_UP){
+                float dx=event.getX()-touchX,dy=event.getY()-touchY;
+                if(Math.abs(dx)<12&&Math.abs(dy)<12)toggleZoom();
+                else if(zooming){transform.pan(dx>12?-1:dx< -12?1:0,dy>12?-1:dy< -12?1:0);picture.invalidate();}
+                else if(Math.abs(dx)>24)browse(dx>0?-1:1);
+                return true;
+            }
+            return true;
+        }
+    }
+}

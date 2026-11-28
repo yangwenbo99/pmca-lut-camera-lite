@@ -40,7 +40,7 @@ final class SettingsMenu {
         {"Metering","Camera setting"},
         {"Native guidelines","Follows the camera's grid setting"},
         {"Native button assignments","Placeholder"},
-        {"Review / gallery","Placeholder"},
+        {"Review / gallery","Browse DCIM JPEGs / PLAY also opens gallery"},
         {"Other app preferences","Placeholder"},
         {"Export logs","Placeholder"},
         {"Clear all caches","Available"},

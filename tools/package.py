@@ -12,11 +12,15 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT
 BUILD = Path(sys.argv[2]).resolve()
-APK = ROOT / 'dist/PMCALutCameraLite-0.1.36-buttons.apk'
+GALLERY_MODE = os.environ.get('GALLERY_MODE', 'embedded')
+assert GALLERY_MODE in ('sony', 'embedded'), 'GALLERY_MODE must be sony or embedded'
+VERSION = '0.1.37-gallery-' + GALLERY_MODE
+APK = ROOT / ('dist/PMCALutCameraLite-' + VERSION + '.apk')
 PACKAGE = 'org.paulyang.pmcalutlite'
 REUSED = [ROOT / 'capture-test/src/org/paulyang/capturetest' / (n + '.java')
           for n in ('Exit', 'Journal', 'LogWriter')]
 REUSED += [ROOT / 'android/platform/SonyGraphicsPrecision.java', ROOT / 'android/capture/CaptureMemoryMap.java']
+REUSED += [ROOT / 'android/storage/JpegPreview.java']
 CONTROLS = ('ParameterDriver', 'ManualExposure', 'NativeSettings', 'FocusControls', 'ControlLayout',
             'SonyControlAssignments', 'SonyCameraFunctions', 'CameraExposureDriver', 'CameraControlDriver',
             'CameraInputs', 'FocusMagnifier', 'CameraFocusMagnifier', 'CaptureStoreEvents', 'FocusFeedback')
@@ -41,6 +45,9 @@ def digest(data):
 def prepare():
     generated = BUILD / 'generated'
     generated.mkdir(parents=True, exist_ok=True)
+    (generated / 'GalleryBuild.java').write_text('package ' + PACKAGE + ';\nfinal class GalleryBuild {\n'
+        + '    static final boolean SONY=' + str(GALLERY_MODE == 'sony').lower() + ';\n'
+        + '    static final String VERSION="' + VERSION + '";\n}\n')
     for path in REUSED:
         text = path.read_text().replace('package org.paulyang.capturetest;', 'package ' + PACKAGE + ';')
         text = text.replace('package io.github.englandlobster.lutcamera;', 'package ' + PACKAGE + ';')
@@ -56,6 +63,7 @@ def prepare():
     head = subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'], cwd=ROOT, text=True, capture_output=True)
     metadata = {
         'package': PACKAGE, 'source_commit': head.stdout.strip() if head.returncode == 0 else None,
+        'gallery_mode': GALLERY_MODE, 'version_name': VERSION,
         'note': 'File hashes identify working-tree inputs; commit alone does not include uncommitted sources.',
         'sources': {str(p.relative_to(ROOT)): digest(p.read_bytes()) for p in sorted(files)},
         'capture_test_baseline': {str(p.relative_to(ROOT)): digest(p.read_bytes()) for p in sorted(baseline)},
@@ -140,11 +148,11 @@ def verify():
             assert 'Advanced_SIMD' not in attrs
     badging = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'badging', str(APK)], text=True)
     assert "name='" + PACKAGE + "'" in badging
-    assert "versionCode='37'" in badging and "versionName='0.1.36-buttons'" in badging
+    assert "versionCode='38'" in badging and "versionName='" + VERSION + "'" in badging
     assert re.search(r"(?:minSdkVersion|sdkVersion):'10'", badging)
     manifest = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'xmltree', str(APK), '--file', 'AndroidManifest.xml'], text=True)
     assert re.search(r'android:debuggable[^\n]*=false', manifest)
-    assert re.findall(r'android:name[^\n]*="(\.[^"]*Activity)"', manifest) == ['.CaptureActivity']
+    assert re.findall(r'android:name[^\n]*="(\.[^"]*Activity)"', manifest) == ['.CaptureActivity', '.GalleryActivity']
     sha = digest(APK.read_bytes())
     APK.with_suffix('.apk.sha256').write_text(sha + '  ' + APK.name + '\n')
     report = {'apk': str(APK.relative_to(ROOT)), 'sha256': sha, 'bytes': APK.stat().st_size,

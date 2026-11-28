@@ -10,6 +10,9 @@ javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/ReviewFit.java" "
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.ReviewFitTest
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/LiveViewFit.java" "$tests/LiveViewFitTest.java"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.LiveViewFitTest
+javac --release 7 -Xlint:-options -d "$build/pure-tests" "$build/generated/JpegPreview.java" "$tests/JpegPreviewTest.java" "$src/GalleryFiles.java" "$src/GalleryTransform.java" "$src/ReviewFit.java" "$src/MenuKeys.java" "$tests/GalleryTest.java"
+java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.JpegPreviewTest "$build/jpeg-preview-test"
+java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.GalleryTest "$build/gallery-test"
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/AppConfig.java" "$src/SettingsMenu.java" "$src/ControlPanel.java" "$src/MenuKeys.java" "$src/MenuTiming.java" "$src/CameraSettings.java" "$src/NativeBindings.java" "$src/ScreenGeometry.java" "$tests/MenuTest.java" "$tests/CameraSettingsTest.java" "$tests/ScreenGeometryTest.java"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.MenuTest
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.CameraSettingsTest

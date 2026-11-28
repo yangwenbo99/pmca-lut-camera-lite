@@ -6,6 +6,7 @@ final class MenuKeys {
     private static final int MENU=9,HALF=11,FULL=12;
     private int held;
     private boolean shutterBlocked;
+    void blockShutter(){shutterBlocked=true;held|=1<<HALF;}
     private static boolean is(int key,int scan,int code){return key==code||scan==code;}
     private static int rotary(int code){
         switch(code){

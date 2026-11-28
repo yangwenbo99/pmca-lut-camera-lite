@@ -15,7 +15,7 @@ import android.widget.TextView;
 
 /** Same fixed rows, text sizes and controller for widgets and direct Canvas. */
 final class SettingsView extends LinearLayout {
-    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void toggleOutput(boolean raw);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void event(String name,String value);}
+    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void toggleOutput(boolean raw);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void gallery();void event(String name,String value);}
     private static final String HELP="Wheel/up/down: select   Left/right: page   OK: open";
     private final Host host;
     private final SettingsMenu menu=new SettingsMenu();
@@ -113,6 +113,7 @@ final class SettingsView extends LinearLayout {
         if(id==SettingsMenu.DISPLAY){message.setText("Pixel aspect: physical width/height of one UI pixel.");refresh(-1,-1);return;}
         String control=SettingsMenu.control(id);if(control!=null){host.editControl(control);return;}
         switch(id){
+            case 17:host.gallery();return;
             case 7:message.setText("Use Save original JPEG or Save RAW below; both Off saves graded JPEG only.");break;
             case SettingsMenu.SAVE_ORIGINAL:case SettingsMenu.SAVE_RAW:
                 if(menu.canChooseSize())host.toggleOutput(id==SettingsMenu.SAVE_RAW);

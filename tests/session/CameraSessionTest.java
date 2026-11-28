@@ -193,6 +193,7 @@ public final class CameraSessionTest {
         ScalarProperties.platform="1.1";
     }
     public static void main(String[] args)throws Exception{
+        galleryWork();
         outputChanges();
         lutWork();
         recovery();
@@ -309,5 +310,21 @@ public final class CameraSessionTest {
         try{session.take();await(listener.failed);check(CameraEx.latest.takes==0);}
         finally{LutCapture.failOutputArm=false;session.close();await(listener.closed);}
         System.out.println("PASS output controls: worker ordering, next-shot snapshot, busy/closed rejection and registration failure prevents exposure");
+    }
+    static void galleryWork()throws Exception{
+        final BlockingQueue<String> replies=new LinkedBlockingQueue<String>();
+        CameraSession.GalleryChange done=new CameraSession.GalleryChange(){public void done(String error){replies.add(error==null?"ok":error);}};
+        Listener listener=new Listener();CameraSession session=start(listener);CameraEx camera=CameraEx.latest;
+        session.gallery(true,done);check("ok".equals(replies.poll(3,TimeUnit.SECONDS)));
+        session.take();session.focus(true);session.gallery(true,done);
+        check(replies.poll(3,TimeUnit.SECONDS).contains("busy")&&camera.takes==0&&camera.camera.focusRequests==0&&camera.releases==0);
+        session.gallery(false,done);check("ok".equals(replies.poll(3,TimeUnit.SECONDS)));
+        session.take();await(listener.taken);check(camera.takes==1);
+        session.gallery(true,done);check(replies.poll(3,TimeUnit.SECONDS).contains("busy"));
+        session.close();await(listener.canceled);camera.shutter.onShutter(1);await(listener.closed);
+        session.gallery(true,done);check(replies.poll(3,TimeUnit.SECONDS).contains("closed"));
+        listener=new Listener();session=start(listener);session.gallery(true,done);check("ok".equals(replies.poll(3,TimeUnit.SECONDS)));
+        session.close();await(listener.closed);check(CameraEx.latest.releases==1);
+        System.out.println("PASS gallery camera gate: idle-only entry, no capture/focus while browsing, retained session return, pending/closed rejection, pause teardown");
     }
 }

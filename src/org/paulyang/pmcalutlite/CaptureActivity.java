@@ -31,6 +31,9 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private SettingsView settings;
     private ControlEditorView editor;
     private LutView luts;
+    private GalleryView gallery;
+    private boolean galleryOpening,galleryLaunchPending,galleryPlayHeld,galleryDraining;
+    private int galleryGeneration;
     private volatile int lutGeneration;
     private int lutShortcutHeld;
     private int controlGeneration;
@@ -59,6 +62,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private final ResumeRecovery resumeRecovery=new ResumeRecovery();
 
     @Override public void onCreate(Bundle saved){super.onCreate(saved);
+        if(getIntent().getBooleanExtra("gallery_shutter_held",false))menuKeys.blockShutter();
         sessionId=java.util.UUID.randomUUID().toString();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().setFormat(android.graphics.PixelFormat.RGBA_8888);
@@ -113,6 +117,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void closed(){ui.post(new Runnable(){public void run(){
                 displayReady=false;display.close();
                 if(destroyed){logs.shutdown();return;}
+                if(galleryLaunchPending){if(active)launchSonyGallery();return;}
                 menuCacheState();
                 if(restartAfterPause())return;
                 if(active&&finishWhenClosed&&!exitRequested){finish();return;}
@@ -125,7 +130,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void output(float value,boolean evf){physicalAspect=value;finder=evf;viewfinder.finder(evf);review.aspect(value);layoutRail();}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME,false);record("session","version=0.1.36-buttons android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version="+GalleryBuild.VERSION+" android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
         loadConfig();
     }
     private TextView text(int size){
@@ -156,6 +161,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         if(editor!=null){editor.geometry(previewAspect,iconPixelAspect,finder);editor.scale(menuPercent);}
         if(luts!=null)UiText.scale(luts,menuPercent);
         if(luts!=null)luts.geometry(iconPixelAspect);
+        if(gallery!=null)gallery.geometry(iconPixelAspect);
         String info=ScreenGeometry.describe(cameraModel,legacyLayout,physicalAspect,screen.getWidth(),screen.getHeight());
         if(!info.equals(geometryInfo)){
             geometryInfo=info;record("screen_geometry",info);
@@ -250,10 +256,37 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             });
         }});}});
     }
-    private void imageDisplay(){if(display!=null)display.image(image!=null||(lutOpen()&&luts.hasPreview()));}
+    private void imageDisplay(){if(display!=null)display.image(image!=null||gallery!=null||(lutOpen()&&luts.hasPreview()));}
     private void clearImage(){review.setImageBitmap(null);if(image!=null){image.recycle();image=null;}imageDisplay();}
     private void showViewfinder(){clearImage();review.setVisibility(View.INVISIBLE);overlayVisibility();}
-    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!lutOpen()&&!controlActive?View.VISIBLE:View.INVISIBLE);}
+    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!lutOpen()&&!galleryOpen()&&!controlActive?View.VISIBLE:View.INVISIBLE);}
+    private boolean galleryOpen(){return galleryOpening||gallery!=null;}
+    private void openGallery(){
+        if(closing||galleryOpen()||galleryDraining||!captureReady){Toast.makeText(this,"Wait for the camera and previous gallery read to finish.",Toast.LENGTH_SHORT).show();return;}
+        closeMenu();session.focus(false);showViewfinder();
+        final int generation=++galleryGeneration;galleryOpening=true;overlayVisibility();
+        session.gallery(true,new CameraSession.GalleryChange(){public void done(final String error){ui.post(new Runnable(){public void run(){
+            if(destroyed||closing||generation!=galleryGeneration)return;galleryOpening=false;
+            if(error!=null){Toast.makeText(CaptureActivity.this,error,Toast.LENGTH_LONG).show();overlayVisibility();return;}
+            if(GalleryBuild.SONY){galleryLaunchPending=true;record("gallery_request","sony / release camera");close();show("Opening gallery","Releasing camera for Sony preview API",false);return;}
+            gallery=new GalleryView(CaptureActivity.this,false,menuPercent,new GalleryView.Host(){
+                public void close(boolean shutter){closeGallery();}
+                public void image(){imageDisplay();}
+                public void event(String name,String detail){record(name,detail);}
+            });gallery.geometry(iconPixelAspect);root.addView(gallery,new FrameLayout.LayoutParams(-1,-1));imageDisplay();gallery.start();overlayVisibility();
+        }});}});
+    }
+    private void closeGallery(){
+        if(!galleryOpen())return;galleryGeneration++;galleryOpening=false;
+        if(gallery!=null){GalleryView old=gallery;gallery=null;root.removeView(old);galleryDraining=true;old.dispose(new Runnable(){public void run(){galleryDraining=false;}});}
+        session.gallery(false,new CameraSession.GalleryChange(){public void done(String error){if(error!=null)record("gallery_close",error);}});
+        imageDisplay();overlayVisibility();record("gallery_return","embedded / camera retained");
+    }
+    private void launchSonyGallery(){
+        if(!galleryLaunchPending||destroyed||!active||!session.released())return;galleryLaunchPending=false;
+        record("gallery_launch","sony / camera released");
+        startActivity(new Intent(this,GalleryActivity.class).putExtra("legacy",legacyLayout).putExtra("model",cameraModel).putExtra("menu_percent",menuPercent));finish();
+    }
     private boolean menuOpen(){return settings!=null&&settings.getVisibility()==View.VISIBLE;}
     private boolean lutOpen(){return luts!=null&&luts.getVisibility()==View.VISIBLE;}
     private void openLuts(boolean cacheAll){
@@ -337,6 +370,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private int menuTraceRemaining;
     private void openMenu(){
         if(closing||!active)return;
+        if(galleryOpen()){closeGallery();return;}
         lutGeneration++;if(luts!=null)luts.hide();imageDisplay();
         session.menuState(true);
         session.dismissEditor(controlGeneration++);controlActive=false;controlReturnMenu=false;if(editor!=null)editor.setVisibility(View.GONE);
@@ -352,6 +386,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 public void editControl(String key){CaptureActivity.this.openControl(key);}
                 public void cancelCapture(){session.cancel();}
                 public void lutMenu(boolean cacheAll){openLuts(cacheAll);}
+                public void gallery(){openGallery();}
                 public void event(String name,String value){record(name,value);}
             });
             root.addView(settings,new FrameLayout.LayoutParams(-1,-1));
@@ -360,6 +395,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         configMenuState();settings.snapshot(cameraSettings);settings.stage(stage);settings.showMenu();overlayVisibility();
     }
     private void closeMenu(){
+        closeGallery();
         lutGeneration++;if(luts!=null)luts.hide();imageDisplay();
         session.menuState(false);
         session.dismissEditor(controlGeneration++);controlActive=false;controlReturnMenu=false;
@@ -379,6 +415,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         }},"lite-cache-clear").start();
     }
     @Override protected void onResume(){super.onResume();active=true;record("resume","");
+        if(galleryLaunchPending){if(session.released())launchSonyGallery();return;}
         if(closing){
             finishWhenClosed=true;
             if(restartAfterPause())return;
@@ -408,6 +445,11 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private static boolean code(KeyEvent e,int n){return e.getKeyCode()==n||e.getScanCode()==n;}
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int physical=NativeBindings.physical(e.getKeyCode(),e.getScanCode());
+        if(physical==207&&!lutOpen()&&(galleryOpen()||(!menuOpen()&&!controlActive)||galleryPlayHeld)){
+            if(e.getAction()==KeyEvent.ACTION_UP)galleryPlayHeld=false;
+            else if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&!galleryPlayHeld){galleryPlayHeld=true;if(galleryOpen())closeGallery();else openGallery();}
+            return true;
+        }
         if(e.getAction()==KeyEvent.ACTION_UP&&NativeBindings.candidate(physical))session.controlRelease(physical);
         int shortcut=LutMenu.shortcut(physical,legacyLayout);
         if(shortcut!=0&&(lutOpen()||(lutShortcutHeld&(1<<shortcut))!=0)){
@@ -424,8 +466,13 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             if(e.getAction()==KeyEvent.ACTION_DOWN)session.modeControl(physical);
             return true;
         }
-        int routed=menuKeys.route(e.getKeyCode(),e.getScanCode(),e.getAction(),e.getRepeatCount(),menuOpen()||lutOpen()||controlActive);
+        int routed=menuKeys.route(e.getKeyCode(),e.getScanCode(),e.getAction(),e.getRepeatCount(),menuOpen()||lutOpen()||controlActive||galleryOpen());
         if(routed!=MenuKeys.PASS){
+            if(galleryOpen()){
+                if(routed==MenuKeys.CLOSE||routed==MenuKeys.BACK)closeGallery();
+                else if(gallery!=null&&routed!=MenuKeys.EAT)gallery.action(routed,e.getAction()==KeyEvent.ACTION_MULTIPLE?e.getRepeatCount():1,ControlLayout.input(physical)!=null);
+                return true;
+            }
             if(routed==MenuKeys.OPEN){if(closing)exit();else openMenu();}
             else if(routed==MenuKeys.CLOSE)closeMenu();
             else if(routed==MenuKeys.BACK&&controlActive&&editor.grid()&&(code(e,514)||code(e,KeyEvent.KEYCODE_MENU)))openMenu();

@@ -12,7 +12,7 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current build: 0.1.36-buttons.** Removes button text insets to address bottom clipping at 100–120% menu scale. Includes [original-JPEG and RAW save toggles](docs/OUTPUT_MODES.md), [heavier widget text, independent sizes through 200%, and EVF overlay alignment](docs/READABLE.md), [preview improvements](docs/PREVIEW2.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
+**Current trial: 0.1.37-gallery.** Two [gallery comparison APKs](docs/GALLERY_TRIALS.md): Sony preview API with camera release, and embedded JPEG previews with the camera retained. Both support rotary zoom and panning, and include [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
 Includes [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
 following [focus-area alias selection and readback](docs/FOCUS2.md),
 following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
@@ -54,7 +54,9 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.36-buttons.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.37-gallery-embedded.apk` (run from the repository root).
+Use `GALLERY_MODE=sony bash build.sh --release` for the separate Sony-API trial.
+See [controls and comparison instructions](docs/GALLERY_TRIALS.md).
 
 ## Documentation
 

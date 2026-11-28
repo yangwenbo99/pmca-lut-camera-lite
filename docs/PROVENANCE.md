@@ -12,6 +12,7 @@ into Lite. Reflection calls existing Sony firmware interfaces.
 | Original `android/capture/CaptureMemoryMap.java` | GPL exact platform/pixel/revision selector and hash checks; package relocation only. Two bundled entries generated from `config/capture-maps.json` |
 | Original `native/core`, `lut_cache`, `uyvy`, `device_memory` and headers | Compiled directly; JNI entry symbols renamed by build definitions. Exact full-grid engine, one worker, 8 MiB cache; bounded thumbnail generated in the grading pass |
 | New Lite Activity/coordinator/tests | Independently implemented plain English UI and async integration |
+| Original `android/storage/JpegPreview.java` and `android-tests/JpegPreviewTest.java` | GPL MPF/EXIF reader and synthetic fixtures adapted for 0.1.37 gallery trials; English errors, compact formatting, package relocation and expanded orientation cases |
 | Lite `DisplaySession` and startup correction (0.1.4) | Existing Lite reflection wrapper moved to UI ownership; ordering and explicit default registration follow the original GPL app. No Sony application implementation copied |
 | API-specific startup and SD cache (0.1.5) | Capture Test 0.4 automatic-preview/null-default protocol for Sony API 0/1; platform parser follows the original GPL `CaptureJpegQuality`. Existing GPL native compiled-LUT loader; independently implemented cache deletion/UI |
 | Canonical maps and modern pre-registration setup (0.1.6) | Restores Capture Test/Lite 0.1.0 canonical file resolution; modern open defaults follow GPL `PreJpegProbeActivity.open`, full parameter writes follow GPL `CameraExposureDriver.write`. No Sony-developed application code copied |
@@ -64,6 +65,17 @@ working-tree file hashes**, including the Capture Test baseline. The adjacent AP
 JSON contains the same manifest. The commit is not claimed to contain uncommitted
 Capture Test or Lite files. Build inputs use paths within this repository; source
 distribution must include the listed reused sources and dependency instructions.
+
+## Gallery sources
+
+Gallery reuse is from the same original repository revision
+`e1829c9ce02f441e4c2c9a49f1ee6d6d0aad375a`. Original file SHA-256:
+`JpegPreview.java`: `681d3b705c6653c8c6fccbb1dcf8b4b6a22052d031d9279c4c34ceef00d6213b`;
+`JpegPreviewTest.java`: `838bb76e630fb0c4869ce148080358102ff2f4f5d8429a237d01a3744b4b539a`.
+Gallery UI, worker integration, discovery and zoom geometry are independently
+implemented. Sony index/screen-nail signatures follow the original GPL
+`SonyPhotoPreview`; no Sony-developed viewer, layouts or artwork is copied.
+`SOURCES.json` records `gallery_mode` and `version_name` as well as source hashes.
 
 ## Current LUT and sample assets
 

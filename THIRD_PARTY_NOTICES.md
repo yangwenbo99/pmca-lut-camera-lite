@@ -3,7 +3,8 @@
 - **Sony LUT Camera**: GPL-3.0-only code from
   <https://github.com/EnglandLobster/sony-lut-camera>, imported at source revision
   `e1829c9ce02f441e4c2c9a49f1ee6d6d0aad375a`. Reused native engine, Java wrappers
-  and their paths are documented in `docs/PROVENANCE.md`. Full license: `LICENSE`.
+   and their paths are documented in `docs/PROVENANCE.md`. Gallery trials also adapt
+   its GPL MPF/EXIF preview reader and synthetic tests. Full license: `LICENSE`.
 - **Capture Test 0.4 and Lite 0.1.9**: independently authored GPL sources from
   the working tree accompanying that revision. Exact delivered-build source
   hashes are retained in `docs/baseline/0.1.9-original-build.json`.
