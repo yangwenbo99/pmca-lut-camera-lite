@@ -34,6 +34,9 @@ public final class LiveViewFitTest {
         close(b[1]+(0+1000)*(b[3]-b[1])/2000,240);
         close(b[1]+(b[3]-b[1])/3,180);
         LiveViewFit.into(3f/2,640,480,1,b);close(b[0],0);close(b[1],0);close(b[3],1280f/3);
+        LiveViewFit.into(3f/2,640,480,1,true,b);close(b[0],0);close(b[1],80f/3);close(b[3],1360f/3);
+        close((b[1]+b[3])/2,240); // AF zero follows the EVF image centre.
+        LiveViewFit.into(6000f/4000,640,480,1,false,b);close(b[1],0); // Same aspect, LCD again.
         System.out.println("PASS live-view bounds: top-left 3:2, centred 16:9, rounded dimensions, aspect changes, physical pixels, AF centre and grid thirds");
     }
 }

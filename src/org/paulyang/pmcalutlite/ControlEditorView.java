@@ -3,7 +3,6 @@ package org.paulyang.pmcalutlite;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -23,6 +22,9 @@ final class ControlEditorView extends FrameLayout {
     private final Paint pointPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] bounds=new float[4];
     private float aspect,pixelAspect=1;
+    private boolean finder;
+    private int menuPercent=100;
+    void scale(int percent){menuPercent=percent;UiText.scale(this,percent);}
     ControlEditorView(Context context,Host host){
         super(context);this.host=host;
         LinearLayout content=new LinearLayout(context);content.setOrientation(LinearLayout.VERTICAL);addView(content,new FrameLayout.LayoutParams(-1,-1));
@@ -33,9 +35,9 @@ final class ControlEditorView extends FrameLayout {
         addButton(footer,"Cancel / MENU",MenuKeys.BACK);addButton(footer,"Apply / OK",MenuKeys.OK);
         content.addView(footer,new LinearLayout.LayoutParams(-1,50));
     }
-    private TextView text(int size){TextView v=new TextView(getContext());v.setTextColor(0xffffffff);v.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(12,0,12,0);return v;}
+    private TextView text(int size){TextView v=new TextView(getContext());v.setTextColor(0xffffffff);UiText.style(v,size);UiText.scale(v,menuPercent);v.setGravity(Gravity.CENTER_VERTICAL);v.setPadding(12,0,12,0);return v;}
     private void addButton(LinearLayout row,String label,final int action){
-        Button b=new Button(getContext());b.setText(label);b.setTextSize(TypedValue.COMPLEX_UNIT_PX,18);b.setFocusable(false);
+        Button b=new Button(getContext());b.setText(label);UiText.style(b,18);UiText.scale(b,menuPercent);b.setFocusable(false);
         b.setOnClickListener(new OnClickListener(){public void onClick(View v){host.action(action,1,-1);}});
         row.addView(b,new LinearLayout.LayoutParams(0,-1,1));
     }
@@ -86,11 +88,11 @@ final class ControlEditorView extends FrameLayout {
         }
         invalidate();
     }
-    void geometry(float aspect,float pixelAspect){this.aspect=aspect;this.pixelAspect=pixelAspect;invalidate();}
+    void geometry(float aspect,float pixelAspect,boolean finder){this.aspect=aspect;this.pixelAspect=pixelAspect;this.finder=finder;invalidate();}
     @Override protected void dispatchDraw(Canvas canvas){
         super.dispatchDraw(canvas);
         if(panel==null||panel.kind!=ControlPanel.POINT)return;
-        LiveViewFit.into(aspect,getWidth(),getHeight(),pixelAspect,bounds);
+        LiveViewFit.into(aspect,getWidth(),getHeight(),pixelAspect,finder,bounds);
         float x=bounds[0]+(panel.x+1000)*(bounds[2]-bounds[0])/2000f,y=bounds[1]+(panel.y+1000)*(bounds[3]-bounds[1])/2000f;
         float radius="L".equals(panel.spotSize)?26:"M".equals(panel.spotSize)?20:14;
         pointPaint.setColor(0xffffff00);pointPaint.setStyle(Paint.Style.STROKE);pointPaint.setStrokeWidth(3);

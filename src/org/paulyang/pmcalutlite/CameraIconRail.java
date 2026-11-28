@@ -12,6 +12,8 @@ final class CameraIconRail extends View {
     private boolean held;
     private final Paint holdPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private float pixelAspect=1;
+    private float scale=1;
+    void scale(int percent){scale=percent/100f;invalidate();}
     CameraIconRail(Context context){super(context);snapshot(null);idle(false);}
     void snapshot(CameraSettings value){
         String[] states=value==null?new String[]{"?","?","?"}:new String[]{value.modeBadge(),value.wbBadge(),value.focusBadge()};
@@ -26,11 +28,13 @@ final class CameraIconRail extends View {
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
+        canvas.save();canvas.scale(scale,scale);
         for(int i=0;i<icons.length;i++){icons[i].setBounds(6,6+i*48,42,42+i*48);icons[i].draw(canvas);}
         if(held){
             holdPaint.setColor(0xffffff40);canvas.drawRect(1,146,47,166,holdPaint);
             holdPaint.setColor(0xff000000);holdPaint.setTextSize(14);holdPaint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText("HOLD",24,161,holdPaint);
         }
+        canvas.restore();
     }
 }

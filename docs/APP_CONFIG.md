@@ -14,6 +14,7 @@ into the app config, and never replay such values from SD on launch.
 | App-owned preference | Persistence plan |
 | --- | --- |
 | Capture text size | Implemented now: `text_scale_percent` |
+| Menu text and icon sizes | Implemented in 0.1.34: `menu_scale_percent`, `icon_scale_percent` |
 | App-drawn overlay visibility and grid choices | Save when implemented; native display/grid preferences, where used, still come from the camera |
 | Selected LUT | Implemented in 0.1.32: `selected_lut`, a filename within `LUTLITE/LUTS/` or `@SLNEON` for the bundled look |
 | Original-colour vs approximate LUT live preview | Save the app's preview choice when implemented, not the temporary native colour/WB parameters used to produce it |
@@ -21,7 +22,7 @@ into the app config, and never replay such values from SD on launch.
 | App-generated graded-shot review | Save its enable/duration choice when those controls are implemented |
 | Library/gallery presentation | Save user-facing sort/filter/info choices if those controls are added; not a last-photo reference or transient selection |
 
-Text size and selected LUT are currently saved. The other rows define where existing planned
+Three size preferences and selected LUT are currently saved. The other rows define where existing planned
 features' preferences belong; they add no new settings or speculative keys now.
 
 **Always obtain from the camera, not APP.CFG:** exposure mode, aperture, shutter
@@ -41,15 +42,16 @@ and diagnostic timing/renderer-comparison state are not persistent preferences.
 
 ## Current text-size control
 
-VersionCode **23**. **MENU → Display → Capture text size** opens a selection
-list: **80%, 100%, 120%, 140%**. It starts at the applied size; moving the highlight
+Since versionCode **35**, **MENU → Display** offers Capture text size, Menu text
+size and Icon size. Each opens **80%, 100%, 120%, 140%, 170%, 200%**. It starts at the applied size; moving the highlight
 does not apply or save anything. Confirm with OK or tap a size to apply/save and
 return to Display. Back cancels selection. Default is 100%. See [menu controls](SETTINGS_MENU.md).
 
 The setting scales the capture status line and shutter/aperture/ISO/EV values.
 Header height, exposure-row height, rail offset and review margins follow the
-selected text size. It does not scale menu text or icon lettering. The corrected
-icon geometry remains active; the owner reports that 0.1.17 now looks fine.
+selected text size. Menu text and icons use their independent choices; all default
+to 100%. Large sizes retain the fixed row counts and may clip or overlap, as
+requested for this first iteration. See [readability changes](READABLE.md).
 
 ## SD storage
 
@@ -63,10 +65,12 @@ Example contents (a comment/date header is also written):
 
 ```properties
 text_scale_percent=120
+menu_scale_percent=100
+icon_scale_percent=100
 selected_lut=@SLNEON
 ```
 
-Allowed values are 80, 100, 120 and 140. The file is created on the first menu
+Allowed percentages are 80, 100, 120, 140, 170 and 200. The file is created on the first menu
 change and read on each launch. It may also be edited while the app is closed.
 If `APP.CFG` is missing, a surviving `APP.BAK` is read instead. Missing both files,
 missing keys or invalid percentages use 100%. A read failure uses the default

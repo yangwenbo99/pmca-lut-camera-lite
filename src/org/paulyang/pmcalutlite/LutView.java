@@ -2,7 +2,6 @@ package org.paulyang.pmcalutlite;
 
 import android.content.Context;
 import android.graphics.*;
-import android.util.TypedValue;
 import android.view.*;
 import android.widget.*;
 import java.util.List;
@@ -43,11 +42,11 @@ final class LutView extends LinearLayout {
         button(buttons,"Back",new OnClickListener(){public void onClick(View v){back();}});
     }
     private TextView text(int size){
-        TextView view=new TextView(getContext());view.setTextColor(Color.WHITE);view.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);
+        TextView view=new TextView(getContext());view.setTextColor(Color.WHITE);UiText.style(view,size);
         view.setPadding(8,0,8,0);view.setGravity(Gravity.CENTER_VERTICAL);view.setSingleLine(true);view.setEllipsize(android.text.TextUtils.TruncateAt.END);return view;
     }
     private Button button(LinearLayout parent,String label,OnClickListener action){
-        Button b=new Button(getContext());b.setText(label);b.setTextSize(TypedValue.COMPLEX_UNIT_PX,16);b.setFocusable(false);b.setOnClickListener(action);parent.addView(b,new LayoutParams(0,-1,1));return b;
+        Button b=new Button(getContext());b.setText(label);UiText.style(b,16);b.setFocusable(false);b.setOnClickListener(action);parent.addView(b,new LayoutParams(0,-1,1));return b;
     }
     void open(boolean old,float pixel){legacy=old;sample.pixelAspect=pixel;clearPreview();setVisibility(VISIBLE);refresh();}
     void scanned(List<LutFiles.Entry> entries,String id){active=id;menu.scanned(entries);refresh();}

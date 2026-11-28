@@ -33,6 +33,7 @@ final class CameraIcon extends Drawable {
         if(value.equals(state))return false;state=value;paint.setShadowLayer(2,0,0,0xff000000);return true;
     }
     void pixelAspect(float value){if(pixelAspect!=value){pixelAspect=value;invalidateSelf();}}
+    void size(int pixels){setBounds(0,0,pixels,pixels);invalidateSelf();}
     @Override public void draw(Canvas canvas){
         int saved=canvas.save();canvas.translate(getBounds().left,getBounds().top);canvas.scale(getBounds().width()/32f,getBounds().height()/32f);
         canvas.scale(ScreenGeometry.iconX(pixelAspect),ScreenGeometry.iconY(pixelAspect),16,16);

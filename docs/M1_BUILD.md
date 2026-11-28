@@ -1,6 +1,6 @@
 # M1 build and camera test
 
-Current candidate: **0.1.33-preview2** (versionCode 34), adding [preview browsing/selection and image-quality changes](PREVIEW2.md) after [SD LUT selection, sample preview and cache controls](LUT_LIBRARY.md), [aspect-dependent live-view overlay alignment](LIVEVIEW_BOUNDS.md), [focus-area alias corrections and Zone diagnostics](FOCUS2.md), [Fn fallback and six-slot layout corrections](FN_FALLBACK.md), [Wide AF and spot-position corrections](FOCUS1.md), [native-configured Fn, flexible-spot size and HOLD feedback](FN_MENU.md), [5R M/ISO correction and exposure feedback](CONTROLS4.md), [control/overlay/resume fixes](CONTROLS3.md) to [native shooting controls](SHOOTING_CONTROLS.md), [category settings](SETTINGS_MENU.md) and using [central app preferences
+Current candidate: **0.1.34-readable** (versionCode 35), adding [readable widgets, independent scales and EVF alignment](READABLE.md) after [preview browsing/selection and image-quality changes](PREVIEW2.md), [SD LUT selection, sample preview and cache controls](LUT_LIBRARY.md), [aspect-dependent live-view overlay alignment](LIVEVIEW_BOUNDS.md), [focus-area alias corrections and Zone diagnostics](FOCUS2.md), [Fn fallback and six-slot layout corrections](FN_FALLBACK.md), [Wide AF and spot-position corrections](FOCUS1.md), [native-configured Fn, flexible-spot size and HOLD feedback](FN_MENU.md), [5R M/ISO correction and exposure feedback](CONTROLS4.md), [control/overlay/resume fixes](CONTROLS3.md) to [native shooting controls](SHOOTING_CONTROLS.md), [category settings](SETTINGS_MENU.md) and using [central app preferences
 and SD-persisted text sizing](APP_CONFIG.md) alongside [screen-profile
 identification and icon aspect correction](SCREEN_GEOMETRY.md) to [compact transparent
 text overlays and an API/aspect-selected icon rail](CAPTURE_LAYOUT.md), building on [repeat shooting,
@@ -26,7 +26,7 @@ bash build.sh --release
 Uses the repository-local JDK17, Android SDK36 and NDK r16b, overridable through
 `JAVA_HOME`, `ANDROID_SDK`, `ANDROID_NDK`. Requires the existing `out/test.keystore`
 and pinned MAP6/MAP24R1 dependencies from the root bootstrap script. It never replaces the
-signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.33-preview2.apk`, checksum
+signing key or clears `out/`. Output: `dist/PMCALutCameraLite-0.1.34-readable.apk`, checksum
 and JSON build/source report. Both invocations produce a non-debuggable test APK.
 
 The independent app is `org.paulyang.pmcalutlite`, labelled **PMCA LUT Camera Lite**.

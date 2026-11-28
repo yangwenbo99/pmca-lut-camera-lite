@@ -39,9 +39,10 @@ public final class MenuTest {
         menu.move(100);check(menu.selected()==menu.count()-1);
         int selection=menu.selected();menu.canvas=true;check(menu.selected()==selection);
         menu.move(-100);check(menu.selected()==0);
-        boolean[] seen=new boolean[114];visit(menu,seen);
+        boolean[] seen=new boolean[116];visit(menu,seen);
         for(int id=0;id<=SettingsMenu.DISPLAY;id++)check(seen[id]);
-        for(int id=SettingsMenu.SIZE_BASE;id<SettingsMenu.SIZE_BASE+4;id++)check(seen[id]);
+        for(int id=SettingsMenu.SIZE_BASE;id<SettingsMenu.SIZE_BASE+6;id++)check(seen[id]);
+        check(seen[SettingsMenu.MENU_SIZE]&&seen[SettingsMenu.ICON_SIZE]);
         // The picker opens at the applied value; navigation and cancellation never apply it.
         selectItem(menu,SettingsMenu.DISPLAY_CATEGORY);check(menu.enter());
         selectItem(menu,SettingsMenu.TEXT_SIZE);check(menu.enter());
@@ -65,6 +66,12 @@ public final class MenuTest {
         selection=menu.selected();menu.canvas=false;check(menu.selected()==selection);
         check(menu.back()&&menu.selectedItem()==SettingsMenu.ASSIGNMENTS);
         check(menu.back()&&menu.selectedItem()==SettingsMenu.CONTROLS_CATEGORY);
+        selectItem(menu,SettingsMenu.DISPLAY_CATEGORY);check(menu.enter());
+        menu.scales(120,170,200,true,false,false);
+        selectItem(menu,SettingsMenu.MENU_SIZE);check(menu.enter()&&menu.chosenPercent()==170&&menu.sizeKind()==1);
+        menu.move(1);check(menu.chosenPercent()==200&&menu.first()==5);check(menu.back());
+        selectItem(menu,SettingsMenu.ICON_SIZE);check(menu.enter()&&menu.chosenPercent()==200&&menu.sizeKind()==2);check(menu.back());
+        selectItem(menu,SettingsMenu.TEXT_SIZE);check(menu.enter()&&menu.chosenPercent()==120&&menu.sizeKind()==0);
 
         MenuKeys keys=new MenuKeys();
         route(keys,0,514,0,0,false,MenuKeys.OPEN);

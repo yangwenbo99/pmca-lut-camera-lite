@@ -18,7 +18,7 @@ final class CameraReadoutView extends LinearLayout {
     CameraReadoutView(Context context){
         super(context);
         for(int i=0;i<cells.length;i++){
-            TextView text=new TextView(context);text.setTextColor(Color.WHITE);text.setTextSize(TypedValue.COMPLEX_UNIT_PX,20);
+            TextView text=new TextView(context);text.setTextColor(Color.WHITE);UiText.style(text,20);
             text.setSingleLine(true);text.setEllipsize(TextUtils.TruncateAt.END);text.setGravity(Gravity.CENTER);
             text.setIncludeFontPadding(false);text.setPadding(0,2,0,2);text.setShadowLayer(2,0,0,Color.BLACK);
             cells[i]=text;addView(text,new LayoutParams(0,-1,1));

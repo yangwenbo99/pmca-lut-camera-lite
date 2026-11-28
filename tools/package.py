@@ -12,7 +12,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT
 BUILD = Path(sys.argv[2]).resolve()
-APK = ROOT / 'dist/PMCALutCameraLite-0.1.33-preview2.apk'
+APK = ROOT / 'dist/PMCALutCameraLite-0.1.34-readable.apk'
 PACKAGE = 'org.paulyang.pmcalutlite'
 REUSED = [ROOT / 'capture-test/src/org/paulyang/capturetest' / (n + '.java')
           for n in ('Exit', 'Journal', 'LogWriter')]
@@ -140,7 +140,7 @@ def verify():
             assert 'Advanced_SIMD' not in attrs
     badging = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'badging', str(APK)], text=True)
     assert "name='" + PACKAGE + "'" in badging
-    assert "versionCode='34'" in badging and "versionName='0.1.33-preview2'" in badging
+    assert "versionCode='35'" in badging and "versionName='0.1.34-readable'" in badging
     assert re.search(r"(?:minSdkVersion|sdkVersion):'10'", badging)
     manifest = subprocess.check_output([str(bt / 'aapt2'), 'dump', 'xmltree', str(APK), '--file', 'AndroidManifest.xml'], text=True)
     assert re.search(r'android:debuggable[^\n]*=false', manifest)

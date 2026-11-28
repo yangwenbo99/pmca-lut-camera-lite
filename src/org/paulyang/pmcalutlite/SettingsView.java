@@ -5,7 +5,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.os.SystemClock;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -16,7 +15,7 @@ import android.widget.TextView;
 
 /** Same fixed rows, text sizes and controller for widgets and direct Canvas. */
 final class SettingsView extends LinearLayout {
-    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int percent);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void event(String name,String value);}
+    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void event(String name,String value);}
     private static final String HELP="Wheel/up/down: select   Left/right: page   OK: open";
     private final Host host;
     private final SettingsMenu menu=new SettingsMenu();
@@ -33,18 +32,19 @@ final class SettingsView extends LinearLayout {
     private int pressedRow=-1;
     private String stage="Starting";
     private float pixelAspect=1;
+    private int menuPercent=100,iconPercent=100;
     SettingsView(Context context,Host host){
         super(context);this.host=host;setOrientation(VERTICAL);setBackgroundColor(Color.BLACK);
         for(int i=0;i<icons.length;i++)icons[i]=new CameraIcon(i);
         title=text(20);title.setGravity(Gravity.CENTER_VERTICAL);addView(title,new LayoutParams(-1,44));
         body=new FrameLayout(context);addView(body,new LayoutParams(-1,0,1));
         message=text(16);message.setGravity(Gravity.CENTER_VERTICAL);addView(message,new LayoutParams(-1,40));
-        back=new Button(context);back.setTextSize(TypedValue.COMPLEX_UNIT_PX,18);
+        back=new Button(context);UiText.style(back,18);
         back.setFocusable(false);back.setOnClickListener(new OnClickListener(){public void onClick(View view){SettingsView.this.back();}});
         addView(back,new LayoutParams(-1,48));buildRows();refresh(-1,-1);
     }
     private TextView text(int size){
-        TextView text=new TextView(getContext());text.setTextSize(TypedValue.COMPLEX_UNIT_PX,size);text.setTextColor(Color.WHITE);
+        TextView text=new TextView(getContext());UiText.style(text,size);UiText.scale(text,menuPercent);text.setTextColor(Color.WHITE);
         text.setSingleLine(true);text.setIncludeFontPadding(false);text.setPadding(12,0,12,0);return text;
     }
     void showMenu(){menu.showRoot();setVisibility(VISIBLE);message.setText(HELP);refresh(-1,-1);}
@@ -53,7 +53,12 @@ final class SettingsView extends LinearLayout {
     void hideMenu(){pressedRow=-1;report("close");setVisibility(GONE);}
     void stage(String value){stage=value;updateTitle();}
     void snapshot(CameraSettings value){menu.snapshot(value);if(getVisibility()==VISIBLE)refresh(-1,-1);}
-    void textSize(int percent,boolean ready,boolean saving,boolean failed){menu.textSize(percent,ready,saving,failed);if(getVisibility()==VISIBLE)refresh(-1,-1);}
+    void scales(int capture,int menus,int icons,boolean ready,boolean saving,boolean failed){
+        menu.scales(capture,menus,icons,ready,saving,failed);
+        boolean changed=menuPercent!=menus||iconPercent!=icons;menuPercent=menus;iconPercent=icons;
+        if(changed){for(CameraIcon icon:this.icons)icon.size(AppConfig.pixels(24,icons));buildRows();UiText.scale(this,menus);}
+        if(getVisibility()==VISIBLE)refresh(-1,-1);
+    }
     void geometry(float aspect,String description){
         pixelAspect=aspect;menu.geometry(description);
         for(CameraIcon icon:icons)icon.pixelAspect(aspect);
@@ -98,7 +103,7 @@ final class SettingsView extends LinearLayout {
         int id=menu.selectedItem(),percent=menu.chosenPercent();
         if(percent!=0){
             if(!menu.canChooseSize()){message.setText("Wait for the SD config operation to finish.");refresh(-1,-1);return;}
-            menu.back();host.changeTextSize(percent);message.setText("Text size selected: "+percent+"%");refresh(-1,-1);return;
+            int kind=menu.sizeKind();menu.back();host.changeTextSize(kind,percent);message.setText("Size selected: "+percent+"%");refresh(-1,-1);return;
         }
         if(menu.enter()){
             pressedRow=-1;if(id==SettingsMenu.ASSIGNMENTS)host.refreshSettings();
@@ -158,7 +163,7 @@ final class SettingsView extends LinearLayout {
                 labels[row].setText(index<menu.count()?menu.label(menu.item(index)):"");
                 int icon=index<menu.count()?CameraIcon.menu(menu.item(index)):-1;
                 if(rowIcons[row]!=icon){
-                    CameraIcon drawable=icon<0?null:new CameraIcon(icon);if(drawable!=null)drawable.pixelAspect(pixelAspect);
+                    CameraIcon drawable=icon<0?null:new CameraIcon(icon);if(drawable!=null){drawable.pixelAspect(pixelAspect);drawable.size(AppConfig.pixels(24,iconPercent));}
                     labels[row].setCompoundDrawables(drawable,null,null,null);rowIcons[row]=icon;
                 }
                 labels[row].setCompoundDrawablePadding(8);
@@ -176,17 +181,18 @@ final class SettingsView extends LinearLayout {
     private final class CanvasRows extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private float labelDescent,valueAscent;
-        CanvasRows(){super(SettingsView.this.getContext());paint.setTextSize(20);labelDescent=paint.descent();paint.setTextSize(16);valueAscent=paint.ascent();}
+        CanvasRows(){super(SettingsView.this.getContext());paint.setTextSize(AppConfig.pixels(20,menuPercent));labelDescent=paint.descent();paint.setTextSize(AppConfig.pixels(16,menuPercent));valueAscent=paint.ascent();}
         void dirty(int row){invalidate(0,row*getHeight()/SettingsMenu.ROWS,getWidth(),(row+1)*getHeight()/SettingsMenu.ROWS+1);}
         @Override protected void onDraw(Canvas output){
             for(int row=0;row<SettingsMenu.ROWS;row++){
                 int top=row*getHeight()/SettingsMenu.ROWS,bottom=(row+1)*getHeight()/SettingsMenu.ROWS,index=menu.first()+row;
                 paint.setColor(index==menu.selected()?0xff444444:Color.BLACK);output.drawRect(0,top,getWidth(),bottom,paint);
                 if(index>=menu.count())continue;
-                float middle=(top+bottom)/2f;paint.setColor(Color.WHITE);paint.setTextSize(20);
-                CameraIcon icon=icons[CameraIcon.menu(menu.item(index))];output.save();output.translate(12,middle-24);icon.draw(output);output.restore();
-                output.drawText(menu.label(menu.item(index)),44,middle-labelDescent,paint);
-                paint.setColor(0xffbbbbbb);paint.setTextSize(16);
+                float middle=(top+bottom)/2f;paint.setColor(Color.WHITE);paint.setTextSize(AppConfig.pixels(20,menuPercent));
+                int size=AppConfig.pixels(24,iconPercent);
+                CameraIcon icon=icons[CameraIcon.menu(menu.item(index))];output.save();output.translate(12,middle-size);icon.draw(output);output.restore();
+                output.drawText(menu.label(menu.item(index)),20+size,middle-labelDescent,paint);
+                paint.setColor(0xffbbbbbb);paint.setTextSize(AppConfig.pixels(16,menuPercent));
                 output.drawText(value(index),12,middle-valueAscent,paint);
             }
         }

@@ -18,6 +18,8 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private final java.util.concurrent.ExecutorService configWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
     private File configFile;
     private int textPercent=AppConfig.DEFAULT;
+    private int menuPercent=AppConfig.DEFAULT,iconPercent=AppConfig.DEFAULT;
+    private boolean finder;
     private boolean configLoaded,savingConfig,configSaveFailed;
     private CameraSession session;
     private DisplaySession display;
@@ -76,7 +78,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         session=new CameraSession(this,new CameraSession.Listener(){
             public void event(String name,String value){record(name,value);}
             public void adjustment(final String key){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing)readout.adjustment(key);}});}
-            public void viewfinder(final ViewfinderState value){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing){viewfinder.snapshot(value);previewAspect=value.aspect;if(editor!=null)editor.geometry(previewAspect,iconPixelAspect);}}});}
+            public void viewfinder(final ViewfinderState value){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing){viewfinder.snapshot(value);previewAspect=value.aspect;if(editor!=null)editor.geometry(previewAspect,iconPixelAspect,finder);}}});}
             public void focusHold(final boolean held){ui.post(new Runnable(){public void run(){if(!destroyed)iconRail.focusHold(held);}});}
             public void model(final String value){ui.post(new Runnable(){public void run(){
                 if(destroyed||closing)return;cameraModel=value;layoutRail();
@@ -119,14 +121,14 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             }});}
         });
         display=new DisplaySession(ui,new DisplaySession.Listener(){
-            public void aspect(float value){physicalAspect=value;review.aspect(value);layoutRail();}
+            public void output(float value,boolean evf){physicalAspect=value;finder=evf;viewfinder.finder(evf);review.aspect(value);layoutRail();}
             public void event(String name,String value){record(name,value);}
         });
-        show("Starting",LutCapture.NAME,false);record("session","version=0.1.33-preview2 android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
+        show("Starting",LutCapture.NAME,false);record("session","version=0.1.34-readable android="+Build.VERSION.RELEASE+" sdk="+Build.VERSION.SDK_INT);
         loadConfig();
     }
     private TextView text(int size){
-        TextView view=new TextView(this);view.setTextColor(Color.WHITE);view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size);
+        TextView view=new TextView(this);view.setTextColor(Color.WHITE);UiText.style(view,size);
         view.setSingleLine(true);view.setEllipsize(android.text.TextUtils.TruncateAt.END);view.setIncludeFontPadding(false);
         view.setGravity(Gravity.CENTER_VERTICAL);view.setPadding(8,2,8,2);view.setShadowLayer(2,0,0,Color.BLACK);return view;
     }
@@ -139,7 +141,8 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         FrameLayout.LayoutParams rail=(FrameLayout.LayoutParams)iconRail.getLayoutParams();
         boolean wide=ReadoutLayout.right(legacyLayout,physicalAspect,root.getWidth(),root.getHeight());
         int gravity=(wide?Gravity.RIGHT:Gravity.LEFT)|Gravity.TOP;
-        if(rail.gravity!=gravity||rail.topMargin!=headerHeight+8){rail.gravity=gravity;rail.topMargin=headerHeight+8;iconRail.setLayoutParams(rail);}
+        rail.gravity=gravity;rail.topMargin=headerHeight+8;rail.width=AppConfig.pixels(48,iconPercent);rail.height=AppConfig.pixels(168,iconPercent);
+        iconRail.setLayoutParams(rail);iconRail.scale(iconPercent);
         int height=readout.layoutHeight(wide,textPercent);
         FrameLayout.LayoutParams bottom=(FrameLayout.LayoutParams)readout.getLayoutParams();
         if(bottom.height!=height){bottom.height=height;readout.setLayoutParams(bottom);}
@@ -149,7 +152,8 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         iconPixelAspect=ScreenGeometry.pixelAspect(ScreenGeometry.aspect(cameraModel,legacyLayout,physicalAspect),screen.getWidth(),screen.getHeight());
         iconRail.pixelAspect(iconPixelAspect);
         viewfinder.pixelAspect(iconPixelAspect);
-        if(editor!=null)editor.geometry(previewAspect,iconPixelAspect);
+        if(editor!=null){editor.geometry(previewAspect,iconPixelAspect,finder);editor.scale(menuPercent);}
+        if(luts!=null)UiText.scale(luts,menuPercent);
         if(luts!=null)luts.geometry(iconPixelAspect);
         String info=ScreenGeometry.describe(cameraModel,legacyLayout,physicalAspect,screen.getWidth(),screen.getHeight());
         if(!info.equals(geometryInfo)){
@@ -158,28 +162,28 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         }
     }
     private void loadConfig(){configWorker.execute(new Runnable(){public void run(){
-        int percent=AppConfig.DEFAULT;String failure=null;
-        try{percent=AppConfig.load(configFile);}catch(Exception e){failure=e.toString();}
-        final int loaded=percent;final String error=failure;
+        final int[] loaded={100,100,100};String failure=null;
+        try{for(int kind=0;kind<loaded.length;kind++)loaded[kind]=AppConfig.scale(configFile,kind);}catch(Exception e){failure=e.toString();}
+        final String error=failure;
         ui.post(new Runnable(){public void run(){
-            if(destroyed||closing)return;configLoaded=true;textPercent=loaded;layoutRail();configMenuState();
-            record("ui_config_load",error==null?"text_scale_percent="+loaded:error);
+            if(destroyed||closing)return;configLoaded=true;textPercent=loaded[0];menuPercent=loaded[1];iconPercent=loaded[2];layoutRail();configMenuState();
+            record("ui_config_load",error==null?"scales="+java.util.Arrays.toString(loaded):error);
             if(error!=null)Toast.makeText(CaptureActivity.this,"Could not read SD config; using default text size.",Toast.LENGTH_LONG).show();
         }});
     }});}
     private void configMenuState(){
-        if(settings!=null)settings.textSize(textPercent,configLoaded,savingConfig,configSaveFailed);
+        if(settings!=null)settings.scales(textPercent,menuPercent,iconPercent,configLoaded,savingConfig,configSaveFailed);
     }
-    private void changeTextSize(int selectedPercent){
+    private void changeTextSize(final int kind,int selectedPercent){
         if(!configLoaded||savingConfig||closing||!AppConfig.valid(selectedPercent))return;
-        textPercent=selectedPercent;
-        final int percent=textPercent;savingConfig=true;configSaveFailed=false;layoutRail();configMenuState();
+        if(kind==0)textPercent=selectedPercent;else if(kind==1)menuPercent=selectedPercent;else iconPercent=selectedPercent;
+        final int percent=selectedPercent;savingConfig=true;configSaveFailed=false;layoutRail();configMenuState();
         configWorker.execute(new Runnable(){public void run(){
-            String failure=null;try{AppConfig.save(configFile,percent);}catch(Exception e){failure=e.toString();}
+            String failure=null;try{AppConfig.saveScale(configFile,kind,percent);}catch(Exception e){failure=e.toString();}
             final String error=failure;
             ui.post(new Runnable(){public void run(){
                 if(destroyed)return;savingConfig=false;configSaveFailed=error!=null;configMenuState();
-                record("ui_config_save",error==null?"text_scale_percent="+percent:error);
+                record("ui_config_save",error==null?AppConfig.SCALES[kind]+"="+percent:error);
                 if(error!=null)Toast.makeText(CaptureActivity.this,"SD save failed. Select the text size again to retry.",Toast.LENGTH_LONG).show();
             }});
         }});
@@ -238,6 +242,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 public void close(){leaveLuts();}
             });root.addView(luts,new FrameLayout.LayoutParams(-1,-1));
         }
+        UiText.scale(luts,menuPercent);
         lutGeneration++;settings.setVisibility(View.INVISIBLE);showViewfinder();luts.open(legacyLayout,iconPixelAspect);overlayVisibility();
         lutAction(cacheAll?LutMenu.ALL:LutMenu.RESCAN,null);
     }
@@ -290,7 +295,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private void ensureEditor(){if(editor==null){
         editor=new ControlEditorView(this,new ControlEditorView.Host(){public void action(int action,int count,int selection){
             session.editorAction(controlGeneration,action,count,selection);
-        }});editor.geometry(previewAspect,iconPixelAspect);root.addView(editor,new FrameLayout.LayoutParams(-1,-1));
+        }});editor.geometry(previewAspect,iconPixelAspect,finder);editor.scale(menuPercent);root.addView(editor,new FrameLayout.LayoutParams(-1,-1));
     }}
     private void showControlPanel(ControlPanel value){
         // Every generation change already queues dismissal. Do not retry a failed
@@ -319,7 +324,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 public void clearCaches(){CaptureActivity.this.clearCaches();}
                 public void exit(){CaptureActivity.this.exit();}
                 public void refreshSettings(){session.inspectControl(-1);}
-                public void changeTextSize(int percent){CaptureActivity.this.changeTextSize(percent);}
+                public void changeTextSize(int kind,int percent){CaptureActivity.this.changeTextSize(kind,percent);}
                 public void editControl(String key){CaptureActivity.this.openControl(key);}
                 public void cancelCapture(){session.cancel();}
                 public void lutMenu(boolean cacheAll){openLuts(cacheAll);}

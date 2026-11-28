@@ -25,6 +25,10 @@ bodies; 16:9 is centred on A7 II.
 Slay Neon replaces Ilford; optional slay and GTG collections are outside the APK.
 **0.1.33-preview2** adds [preview browsing/selection and display-sized post-shot review](PREVIEW2.md),
 with image-time precision requests for the reported quantization. Camera verification is pending.
+**0.1.34-readable** adds [bold widgets, independent size preferences through 200%,
+and LCD/EVF-aware overlay alignment](READABLE.md). Large-scale layout refinement
+is deferred by the owner. Checkpoint `a50fdfb` records the LUT/preview work through
+0.1.33; this readability milestone is committed before its APK is generated.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -43,7 +47,7 @@ plain drawing. See [PLAN.md](PLAN.md) for architecture and
 | M0 | Measured plain UI comparison and renderer decision | Matched Widget/Canvas settings prototype available; device timings and renderer decision pending | Existing source/API audit |
 | M1 | Independent single-shot LUT app | Foundation and capture achieved; review trial and lifecycle/timing acceptance in progress | M0 selection provisional; owner requested proceeding |
 | M2 | Repeat shooting and complete shooting controls | Native-bound controls/recovery plus AF/grid/responsiveness/resume fixes implemented; camera acceptance and remaining battery/quality/display-preference work pending | M1 |
-| M3 | LUT library/import and live approximation | Single-LUT binary cache and Clear caches already implemented; library/import/fitting/live colour not implemented | M2 |
+| M3 | LUT library/import and live approximation | SD discovery, metadata, selection, sample browsing and per-LUT cache controls implemented; live approximation/fitting pending | M2 |
 | M4 | Save modes, gallery and remaining app settings | Basic graded-only save, thumbnail and bounded logs exist; product workflows not implemented | M3 |
 | M5 | Performance/parity acceptance and release artifacts | Development build/signing/provenance checks exist; product acceptance and public release pending | M4 |
 
@@ -56,7 +60,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-`dist/PMCALutCameraLite-0.1.33-preview2.apk`; its camera acceptance is pending. Prior
+`dist/PMCALutCameraLite-0.1.34-readable.apk`; its camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |

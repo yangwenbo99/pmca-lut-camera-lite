@@ -8,9 +8,11 @@ import java.util.Properties;
 final class AppConfig {
     static final String PATH="LUTLITE/CONFIG/APP.CFG",TEMP="APP.TMP",BACKUP="APP.BAK";
     static final int DEFAULT=100;
+    static final String[] SCALES={"text_scale_percent","menu_scale_percent","icon_scale_percent"};
+    static final int[] PERCENTS={80,100,120,140,170,200};
     interface Rename {boolean move(File from,File to);}
     private static final Rename RENAME=new Rename(){public boolean move(File from,File to){return from.renameTo(to);}};
-    static boolean valid(int percent){return percent>=80&&percent<=140&&percent%20==0;}
+    static boolean valid(int percent){for(int value:PERCENTS)if(value==percent)return true;return false;}
     static int pixels(int normal,int percent){return Math.round(normal*percent/100f);}
     private static Properties read(File file)throws IOException{
         if(!file.exists())file=new File(file.getParentFile(),BACKUP);
@@ -21,32 +23,38 @@ final class AppConfig {
         return values;
     }
     static synchronized int load(File file)throws IOException{
-        return percent(read(file));
+        return scale(file,0);
     }
-    private static int percent(Properties values){
-        try{int percent=Integer.parseInt(values.getProperty("text_scale_percent","").trim());return valid(percent)?percent:DEFAULT;}
+    static synchronized int scale(File file,int kind)throws IOException{return percent(read(file),kind);}
+    private static int percent(Properties values,int kind){
+        try{int percent=Integer.parseInt(values.getProperty(SCALES[kind],"").trim());return valid(percent)?percent:DEFAULT;}
         catch(NumberFormatException invalid){return DEFAULT;}
     }
     static synchronized String lut(File file)throws IOException{return read(file).getProperty("selected_lut","@SLNEON");}
     static synchronized void saveLut(File file,String id)throws IOException{
-        Properties values=read(file);values.setProperty("selected_lut",id);publish(file,percent(values),id,RENAME);
+        Properties values=read(file);values.setProperty("selected_lut",id);publish(file,values,RENAME);
     }
     static void save(File file,int percent)throws IOException{
         save(file,percent,RENAME);
     }
     static synchronized void save(File file,int percent,Rename rename)throws IOException{
-        String lut="@SLNEON";
-        try{lut=lut(file);}catch(IOException e){if(!e.getMessage().equals("Malformed app config"))throw e;}
-        publish(file,percent,lut,rename);
+        saveScale(file,0,percent,rename);
     }
-    private static void publish(File file,int percent,String lut,Rename rename)throws IOException{
+    static synchronized void saveScale(File file,int kind,int percent)throws IOException{saveScale(file,kind,percent,RENAME);}
+    private static void saveScale(File file,int kind,int percent,Rename rename)throws IOException{
         if(!valid(percent))throw new IllegalArgumentException("Unsupported text size");
+        Properties values=new Properties();
+        try{values=read(file);}catch(IOException e){if(!e.getMessage().equals("Malformed app config"))throw e;}
+        values.setProperty(SCALES[kind],String.valueOf(percent));publish(file,values,rename);
+    }
+    private static void publish(File file,Properties source,Rename rename)throws IOException{
         File directory=file.getParentFile();
         if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create "+directory);
         File temporary=new File(directory,TEMP),backup=new File(directory,BACKUP);
         try{
-            Properties values=new Properties();values.setProperty("text_scale_percent",String.valueOf(percent));
-            values.setProperty("selected_lut",lut);
+            Properties values=new Properties();
+            for(int kind=0;kind<SCALES.length;kind++)values.setProperty(SCALES[kind],String.valueOf(percent(source,kind)));
+            values.setProperty("selected_lut",source.getProperty("selected_lut","@SLNEON"));
             FileOutputStream output=new FileOutputStream(temporary);
             try{values.store(output,"PMCA LUT Camera Lite app preferences");output.flush();output.getFD().sync();}
             finally{output.close();}

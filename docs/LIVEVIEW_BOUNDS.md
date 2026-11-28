@@ -1,5 +1,10 @@
 # Aspect-dependent live-view overlays — 0.1.31-liveview2
 
+**Update in 0.1.34:** the owner clarified that A7 II **EVF 3:2 is vertically
+centred**, whereas rear LCD 3:2 is top-aligned. Active-output identity now drives
+that distinction for all overlays. See [readability and EVF changes](READABLE.md).
+The description below records the earlier aspect-only implementation.
+
 VersionCode **32**. The owner's refined observations are: **3:2 is top-left aligned
 on A7 II and 5R; 16:9 is centred on A7 II**. The original overlay centred every
 aspect; 0.1.30 overcorrected by anchoring every aspect at the top-left.

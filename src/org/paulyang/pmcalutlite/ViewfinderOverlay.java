@@ -10,13 +10,15 @@ final class ViewfinderOverlay extends View {
     private final Paint paint=new Paint();
     private ViewfinderState state;
     private float pixelAspect=1;
+    private boolean finder;
+    void finder(boolean value){finder=value;invalidate();}
     private final float[] bounds=new float[4];
     ViewfinderOverlay(Context context){super(context);paint.setStyle(Paint.Style.STROKE);}
     void snapshot(ViewfinderState value){state=value;invalidate();}
     void pixelAspect(float value){pixelAspect=value;invalidate();}
     @Override protected void onDraw(Canvas canvas){
         if(state==null||!state.visible)return;
-        LiveViewFit.into(state.aspect,getWidth(),getHeight(),pixelAspect,bounds);
+        LiveViewFit.into(state.aspect,getWidth(),getHeight(),pixelAspect,finder,bounds);
         float l=bounds[0],t=bounds[1],r=bounds[2],b=bounds[3],w=r-l,h=b-t;
         canvas.save();canvas.clipRect(l,t,r,b);paint.setStrokeWidth(1);paint.setColor(0x99ffffff);
         if(state.grid==1){
