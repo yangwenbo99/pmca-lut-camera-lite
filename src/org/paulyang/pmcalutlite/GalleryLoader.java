@@ -7,12 +7,16 @@ import android.net.Uri;
 import java.io.*;
 import java.lang.reflect.Method;
 
-/** Worker-only image loading. Sony mode deliberately has no file-decode fallback. */
+/** Worker-only previews and bounded full-JPEG detail. Sony fit has no fallback. */
 final class GalleryLoader {
     interface Events {void event(String name,String detail);}
     static final class Image {
         final Bitmap bitmap;final String source;
         Image(Bitmap bitmap,String source){this.bitmap=bitmap;this.source=source;}
+    }
+    static final class Detail {
+        final Bitmap bitmap;final GalleryRegion region;final int width,height;
+        Detail(Bitmap bitmap,GalleryRegion region,int width,int height){this.bitmap=bitmap;this.region=region;this.width=width;this.height=height;}
     }
     private final Context context;private final boolean sony;private final Events events;
     GalleryLoader(Context context,boolean sony,Events events){this.context=context;this.sony=sony;this.events=events;}
@@ -46,15 +50,35 @@ final class GalleryLoader {
         Bitmap bitmap=jpeg==null?BitmapFactory.decodeFile(file.getPath(),options):BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,options);
         if(bitmap==null)throw new IOException("Cannot decode photograph");
         try{
-            Matrix matrix=new Matrix();
-            switch(orientation){
-                case 2:matrix.setScale(-1,1);break;case 3:matrix.setRotate(180);break;case 4:matrix.setScale(1,-1);break;
-                case 5:matrix.setRotate(90);matrix.postScale(-1,1);break;case 6:matrix.setRotate(90);break;
-                case 7:matrix.setRotate(-90);matrix.postScale(-1,1);break;case 8:matrix.setRotate(-90);break;
-            }
-            if(orientation>1){Bitmap rotated=Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),matrix,true);if(rotated!=bitmap){bitmap.recycle();bitmap=rotated;}}
+            bitmap=orient(bitmap,orientation);
             events.event("gallery_source",file.getName()+" source="+source+" stored="+sourceWidth+"x"+sourceHeight+" decoded="+bitmap.getWidth()+"x"+bitmap.getHeight()+" sample="+sample+" orientation="+orientation);
             Image result=new Image(bitmap,source);bitmap=null;return result;
         }finally{if(bitmap!=null)bitmap.recycle();}
+    }
+    Detail detail(File file,float[] visible,int screenWidth,int screenHeight)throws IOException{
+        int orientation=JpegPreview.orientation(file);
+        BitmapRegionDecoder decoder=BitmapRegionDecoder.newInstance(file.getPath(),false);Bitmap bitmap=null;
+        if(decoder==null)throw new IOException("JPEG region decoder unavailable");
+        try{
+            int width=decoder.getWidth(),height=decoder.getHeight();
+            GalleryRegion region=new GalleryRegion(width,height,orientation,visible,screenWidth,screenHeight);
+            BitmapFactory.Options options=new BitmapFactory.Options();options.inSampleSize=region.sample;options.inPreferredConfig=Bitmap.Config.ARGB_8888;
+            bitmap=decoder.decodeRegion(new Rect(region.left,region.top,region.right,region.bottom),options);
+            if(bitmap==null)throw new IOException("Cannot decode JPEG detail");
+            bitmap=orient(bitmap,orientation);
+            events.event("gallery_region","file="+file.getName()+" full="+width+"x"+height+" rect="+region.left+","+region.top+","+region.right+","+region.bottom+" sample="+region.sample+" orientation="+orientation);
+            Detail result=new Detail(bitmap,region,width,height);bitmap=null;return result;
+        }finally{if(bitmap!=null)bitmap.recycle();decoder.recycle();}
+    }
+    private static Bitmap orient(Bitmap bitmap,int orientation){
+        Matrix matrix=new Matrix();
+        switch(orientation){
+            case 2:matrix.setScale(-1,1);break;case 3:matrix.setRotate(180);break;case 4:matrix.setScale(1,-1);break;
+            case 5:matrix.setRotate(90);matrix.postScale(-1,1);break;case 6:matrix.setRotate(90);break;
+            case 7:matrix.setRotate(-90);matrix.postScale(-1,1);break;case 8:matrix.setRotate(-90);break;
+        }
+        if(orientation<=1)return bitmap;
+        Bitmap rotated=Bitmap.createBitmap(bitmap,0,0,bitmap.getWidth(),bitmap.getHeight(),matrix,true);
+        if(rotated!=bitmap)bitmap.recycle();return rotated;
     }
 }

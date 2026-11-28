@@ -1,6 +1,6 @@
 # M1 build and camera test
 
-**Current trials: 0.1.37-gallery-sony / 0.1.37-gallery-embedded (versionCode 38).**
+**Current trials: 0.1.38-gallery-detail-sony / 0.1.38-gallery-detail-embedded (versionCode 39).**
 See [gallery build modes, controls and device comparison](GALLERY_TRIALS.md).
 They include the following feature baseline.
 
@@ -30,7 +30,7 @@ bash build.sh --release
 Uses the repository-local JDK17, Android SDK36 and NDK r16b, overridable through
 `JAVA_HOME`, `ANDROID_SDK`, `ANDROID_NDK`. Requires the existing `out/test.keystore`
 and pinned MAP6/MAP24R1 dependencies from the root bootstrap script. It never replaces the
-signing key or clears `out/`. Default output: `dist/PMCALutCameraLite-0.1.37-gallery-embedded.apk`, checksum
+signing key or clears `out/`. Default output: `dist/PMCALutCameraLite-0.1.38-gallery-detail-embedded.apk`, checksum
 and JSON build/source report. Both invocations produce a non-debuggable test APK.
 
 The independent app is `org.paulyang.pmcalutlite`, labelled **PMCA LUT Camera Lite**.

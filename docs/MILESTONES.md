@@ -38,6 +38,8 @@ with centred single-line labels, for the reported bottom clipping at 100–120%.
 **0.1.37-gallery** provides [Sony-API and embedded-preview comparison builds](GALLERY_TRIALS.md),
 with DCIM browsing, rotary preview zoom and directional panning. Native playback
 handoff is skipped pending an established round-trip protocol; camera tests are pending.
+**0.1.38-gallery-detail** adds bounded full-JPEG region decoding in both viewers,
+32× fit zoom, orientation-aware detail panning and coalesced/stale-safe reads.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -57,7 +59,7 @@ plain drawing. See [PLAN.md](PLAN.md) for architecture and
 | M1 | Independent single-shot LUT app | Foundation and capture achieved; review trial and lifecycle/timing acceptance in progress | M0 selection provisional; owner requested proceeding |
 | M2 | Repeat shooting and complete shooting controls | Native-bound controls/recovery plus AF/grid/responsiveness/resume fixes implemented; camera acceptance and remaining battery/quality/display-preference work pending | M1 |
 | M3 | LUT library/import and live approximation | SD discovery, metadata, selection, sample browsing and per-LUT cache controls implemented; live approximation/fitting pending | M2 |
-| M4 | Save modes, gallery and remaining app settings | Save policies implemented; Sony/embedded gallery trials with preview zoom/pan available; camera acceptance, full-detail zoom and remaining product workflows pending | M3 |
+| M4 | Save modes, gallery and remaining app settings | Save policies implemented; Sony/embedded gallery trials with full-JPEG detail zoom/pan available; camera acceptance and remaining product workflows pending | M3 |
 | M5 | Performance/parity acceptance and release artifacts | Development build/signing/provenance checks exist; product acceptance and public release pending | M4 |
 
 ## Current audit and next work
@@ -69,7 +71,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-the two `dist/PMCALutCameraLite-0.1.37-gallery-*.apk` trials; their camera acceptance is pending. Prior
+the two `dist/PMCALutCameraLite-0.1.38-gallery-detail-*.apk` trials; their camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |

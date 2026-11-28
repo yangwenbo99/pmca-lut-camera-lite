@@ -13,6 +13,14 @@ java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.LiveViewFitTest
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$build/generated/JpegPreview.java" "$tests/JpegPreviewTest.java" "$src/GalleryFiles.java" "$src/GalleryTransform.java" "$src/ReviewFit.java" "$src/MenuKeys.java" "$tests/GalleryTest.java"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.JpegPreviewTest "$build/jpeg-preview-test"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.GalleryTest "$build/gallery-test"
+javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/GalleryRegion.java" "$tests/GalleryRegionTest.java"
+java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.GalleryRegionTest
+mkdir -p "$build/gallery-tests"
+android_jar="${ANDROID_SDK:-vendor/toolchains/android-sdk}/platforms/android-36/android.jar"
+find "$tests/gallery" -name '*.java' | sort > "$build/gallery-tests.txt"
+javac --release 7 -Xlint:-options -cp "$android_jar" -d "$build/gallery-tests" @"$build/gallery-tests.txt" "$src/GalleryLoader.java" "$src/GalleryRegion.java" "$src/GalleryView.java" "$src/GalleryFiles.java" "$src/GalleryTransform.java" "$src/ReviewFit.java" "$src/MenuKeys.java" "$build/generated/JpegPreview.java" "$tests/JpegPreviewTest.java"
+java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryLoaderTest "$build/gallery-loader-test"
+java -Xmx24m -cp "$build/gallery-tests:$android_jar" org.paulyang.pmcalutlite.GalleryViewTest "$build/gallery-view-test"
 javac --release 7 -Xlint:-options -d "$build/pure-tests" "$src/AppConfig.java" "$src/SettingsMenu.java" "$src/ControlPanel.java" "$src/MenuKeys.java" "$src/MenuTiming.java" "$src/CameraSettings.java" "$src/NativeBindings.java" "$src/ScreenGeometry.java" "$tests/MenuTest.java" "$tests/CameraSettingsTest.java" "$tests/ScreenGeometryTest.java"
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.MenuTest
 java -Xmx24m -cp "$build/pure-tests" org.paulyang.pmcalutlite.CameraSettingsTest

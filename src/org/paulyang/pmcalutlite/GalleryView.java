@@ -9,7 +9,7 @@ import java.io.File;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** One current bitmap and one coalesced read; no photo or camera work on UI thread. */
+/** Fit preview plus one detail region and one coalesced read, all decoding off UI. */
 final class GalleryView extends LinearLayout {
     interface Host extends GalleryLoader.Events {void close(boolean shutter);void image();}
     private final Host host;
@@ -22,10 +22,12 @@ final class GalleryView extends LinearLayout {
     private final GalleryTransform transform=new GalleryTransform();
     private List<File> files=Collections.emptyList();
     private Bitmap image;
+    private GalleryLoader.Detail detail;
     private int selected,request;
-    private boolean reading,closed,zooming,started;
+    private boolean reading,closed,zooming,started,detailPending;
     private float pixelAspect=1;
     private String source="";
+    private String detailStatus="";
     GalleryView(Context context,boolean sony,int percent,final Host host){
         super(context);this.host=host;loader=new GalleryLoader(context,sony,host);setOrientation(VERTICAL);setBackgroundColor(Color.BLACK);
         title=text(18);title.setSingleLine(true);title.setEllipsize(android.text.TextUtils.TruncateAt.END);addView(title,new LayoutParams(-1,34));
@@ -35,7 +37,7 @@ final class GalleryView extends LinearLayout {
         button(buttons,"Previous",new OnClickListener(){public void onClick(View v){browse(-1);}});
         zoomButton=button(buttons,"Zoom",new OnClickListener(){public void onClick(View v){toggleZoom();}});
         button(buttons,"Next",new OnClickListener(){public void onClick(View v){browse(1);}});
-        button(buttons,"Retry",new OnClickListener(){public void onClick(View v){request();}});
+        button(buttons,"Retry",new OnClickListener(){public void onClick(View v){if(zooming&&image!=null)changed();else request();}});
         button(buttons,"Back",new OnClickListener(){public void onClick(View v){host.close(false);}});
         UiText.scale(this,percent);title.setText("Gallery / "+(sony?"Sony API / camera closed":"Embedded preview / camera open"));message.setText("Reading DCIM...");
     }
@@ -53,7 +55,7 @@ final class GalleryView extends LinearLayout {
             }});
         }});
     }
-    void geometry(float value){pixelAspect=value;picture.invalidate();}
+    void geometry(float value){pixelAspect=value;changed();}
     void action(int action,int count,boolean rotary){
         if(closed)return;count=Math.max(1,Math.min(12,count));
         if(action==MenuKeys.BACK||action==MenuKeys.CLOSE){host.close(action==MenuKeys.CLOSE);return;}
@@ -62,24 +64,31 @@ final class GalleryView extends LinearLayout {
             if(rotary)transform.zoom(action==MenuKeys.UP?-count:count);
             else if(action==MenuKeys.LEFT)transform.pan(-count,0);else if(action==MenuKeys.RIGHT)transform.pan(count,0);
             else if(action==MenuKeys.UP)transform.pan(0,-count);else if(action==MenuKeys.DOWN)transform.pan(0,count);
-            help();picture.invalidate();
+            changed();
         }else if(action==MenuKeys.LEFT||action==MenuKeys.UP)browse(-count);else if(action==MenuKeys.RIGHT||action==MenuKeys.DOWN)browse(count);
     }
     private void toggleZoom(){
-        if(image==null||closed)return;zooming=!zooming;transform.reset();if(zooming)transform.zoom(3);help();picture.invalidate();
+        if(image==null||closed)return;zooming=!zooming;transform.reset();if(zooming)transform.zoom(3);changed();
     }
     private void browse(int delta){
         if(closed||files.isEmpty())return;int next=Math.max(0,Math.min(files.size()-1,selected+delta));
         if(next!=selected){selected=next;request();}
     }
-    private void clear(){picture.invalidate();if(image!=null){image.recycle();image=null;}}
+    private void clearDetail(){if(detail!=null){detail.bitmap.recycle();detail=null;}}
+    private void clear(){clearDetail();detailPending=false;picture.invalidate();if(image!=null){image.recycle();image=null;}}
+    private void changed(){
+        if(closed)return;picture.invalidate();if(image==null)return;
+        request++;clearDetail();detailPending=zooming&&transform.zoom>1&&picture.getWidth()>0&&picture.getHeight()>0;
+        detailStatus=detailPending?"JPEG detail loading...":"";help();schedule();
+    }
     private void request(){
-        if(closed||files.isEmpty())return;request++;clear();zooming=false;transform.reset();zoomButton.setText("Zoom");
+        if(closed||files.isEmpty())return;request++;clear();detailStatus="";zooming=false;transform.reset();zoomButton.setText("Zoom");
         title.setText((selected+1)+" / "+files.size()+"  "+files.get(selected).getParentFile().getName()+"/"+files.get(selected).getName());
         message.setText("Loading preview... / MENU or half-press: capture");schedule();
     }
     private void schedule(){
-        if(closed||reading||files.isEmpty())return;reading=true;
+        if(closed||reading||files.isEmpty())return;
+        if(image!=null){if(detailPending)scheduleDetail();return;}reading=true;
         final File file=files.get(selected);final int token=request;
         io.execute(new Runnable(){public void run(){
             GalleryLoader.Image result=null;String failure=null;long start=SystemClock.elapsedRealtime();
@@ -94,9 +103,31 @@ final class GalleryView extends LinearLayout {
             }});
         }});
     }
+    private void scheduleDetail(){
+        float[] bounds=new float[4];
+        transform.into(image.getWidth(),image.getHeight(),picture.getWidth(),picture.getHeight(),pixelAspect,bounds);
+        float w=bounds[2]-bounds[0],h=bounds[3]-bounds[1];
+        final float[] visible={Math.max(0,-bounds[0]/w),Math.max(0,-bounds[1]/h),Math.min(1,(picture.getWidth()-bounds[0])/w),Math.min(1,(picture.getHeight()-bounds[1])/h)};
+        final int width=Math.max(1,(int)Math.ceil((visible[2]-visible[0])*w)),height=Math.max(1,(int)Math.ceil((visible[3]-visible[1])*h));
+        final File file=files.get(selected);final int token=request;reading=true;detailPending=false;
+        io.execute(new Runnable(){public void run(){
+            GalleryLoader.Detail result=null;String failure=null;long start=SystemClock.elapsedRealtime();
+            try{result=loader.detail(file,visible,width,height);}catch(Exception e){failure=CameraSession.cause(e).toString();}
+            catch(OutOfMemoryError e){failure="Not enough memory";}catch(LinkageError e){failure="JPEG region decoder unavailable";}
+            final GalleryLoader.Detail loaded=result;final String error=failure;
+            host.event("gallery_detail","file="+file.getName()+" ms="+(SystemClock.elapsedRealtime()-start)+" error="+error);
+            ui.post(new Runnable(){public void run(){
+                reading=false;
+                if(closed||token!=request){if(loaded!=null)loaded.bitmap.recycle();if(!closed)schedule();return;}
+                if(error!=null)detailStatus="Preview only / detail failed: "+error;
+                else{detail=loaded;detailStatus="JPEG "+loaded.width+"x"+loaded.height+" / detail 1:"+loaded.region.sample;host.image();}
+                help();picture.invalidate();
+            }});
+        }});
+    }
     private void help(){
         zoomButton.setText(zooming?"Fit":"Zoom");
-        message.setText(source+" / "+(image==null?"":image.getWidth()+"x"+image.getHeight())+" / "+String.format(Locale.US,"%.2fx",transform.zoom)+" preview\n"+
+        message.setText((detailStatus.length()>0?detailStatus:source+" / "+(image==null?"":image.getWidth()+"x"+image.getHeight()))+" / "+String.format(Locale.US,"%.2fx",transform.zoom)+" fit\n"+
             (zooming?"Wheel: zoom / arrows: pan / OK: fit / half-press: capture":"Wheel/arrows: browse / OK: zoom / half-press: capture"));
     }
     /** Drains the active native read before a Sony-mode return can reopen CameraEx. */
@@ -109,17 +140,23 @@ final class GalleryView extends LinearLayout {
         private final float[] bounds=new float[4];private final RectF destination=new RectF();
         private float touchX,touchY;
         Picture(Context context){super(context);}
+        @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);changed();}
         @Override protected void onDraw(Canvas canvas){
             canvas.drawColor(Color.BLACK);if(image==null)return;
             transform.into(image.getWidth(),image.getHeight(),getWidth(),getHeight(),pixelAspect,bounds);
             destination.set(bounds[0],bounds[1],bounds[2],bounds[3]);canvas.drawBitmap(image,null,destination,paint);
+            if(detail!=null){
+                float[] region=detail.region.bounds;float w=bounds[2]-bounds[0],h=bounds[3]-bounds[1];
+                destination.set(bounds[0]+region[0]*w,bounds[1]+region[1]*h,bounds[0]+region[2]*w,bounds[1]+region[3]*h);
+                canvas.drawBitmap(detail.bitmap,null,destination,paint);
+            }
         }
         @Override public boolean onTouchEvent(MotionEvent event){
             if(event.getAction()==MotionEvent.ACTION_DOWN){touchX=event.getX();touchY=event.getY();return true;}
             if(event.getAction()==MotionEvent.ACTION_UP){
                 float dx=event.getX()-touchX,dy=event.getY()-touchY;
                 if(Math.abs(dx)<12&&Math.abs(dy)<12)toggleZoom();
-                else if(zooming){transform.pan(dx>12?-1:dx< -12?1:0,dy>12?-1:dy< -12?1:0);picture.invalidate();}
+                else if(zooming){transform.pan(dx>12?-1:dx< -12?1:0,dy>12?-1:dy< -12?1:0);changed();}
                 else if(Math.abs(dx)>24)browse(dx>0?-1:1);
                 return true;
             }
