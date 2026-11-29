@@ -6,6 +6,8 @@ feature parity. Prioritize readable information, physical-key operation and resp
 
 Download: [available in the Release page](https://github.com/yangwenbo99/pmca-lut-camera-lite/releases).  All releases are going to have "pre-release" status for a while.  
 
+I think the user manual is rather informative.  Other PMCA apps can use this repo as a reference for implementing camera UI. 
+
 **Latest owner result (0.1.11-review1):** no photo review on 5R; A7 II shows photo
 review and takes only a few seconds to process a shot, including on this newest
 tested version. The missing 5R review was unintended, but the owner accepts it as
