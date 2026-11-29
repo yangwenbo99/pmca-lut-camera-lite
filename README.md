@@ -4,6 +4,8 @@ The goal is the original LUT Camera's functionality and settings, with a deliber
 plain, faster UI. The current implementation is a limited capture subset, not full
 feature parity. Prioritize readable information, physical-key operation and responsiveness.
 
+Download: [available in the Release page](https://github.com/yangwenbo99/pmca-lut-camera-lite/releases).  All releases are going to have "pre-release" status for a while.  
+
 **Latest owner result (0.1.11-review1):** no photo review on 5R; A7 II shows photo
 review and takes only a few seconds to process a shot, including on this newest
 tested version. The missing 5R review was unintended, but the owner accepts it as
