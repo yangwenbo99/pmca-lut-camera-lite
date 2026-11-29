@@ -1,0 +1,20 @@
+{
+  "schema": "lutlite-calibration-review-1",
+  "measurements_sha256": "d3c77f8457fdfe5d6297e6c5d36a2074af00eb748455ff12450a52bbde48d132",
+  "exclude": [
+    {"shot": 1, "reason": "Reviewed startup brightness/colour discrepancy; same readback as later references, cause unknown."},
+    {"shot": 2, "reason": "Reviewed startup brightness/colour discrepancy; same readback as later references, cause unknown."},
+    {"shot": 3, "reason": "Reviewed startup brightness/colour discrepancy; same readback as later references, cause unknown."}
+  ],
+  "baselines": [
+    {"shot": 4, "reason": "Measured Standard/zero-offset centre with matching fixed settings; starts the post-startup sequence."}
+  ],
+  "estimates": [
+    {
+      "shot": 74,
+      "sources": [70, 65],
+      "allow_extrapolation": true,
+      "reason": "Owner requested an interim estimate for the obstructed Neutral contrast=-3 shot. Use 2*contrast(-2)-contrast(-1); this endpoint is extrapolated, not measured."
+    }
+  ]
+}

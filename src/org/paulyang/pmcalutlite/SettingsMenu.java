@@ -8,21 +8,33 @@ final class SettingsMenu {
     static final int MENU_SIZE=69,ICON_SIZE=70;
     static final int SAVE_ORIGINAL=71,SAVE_RAW=72;
     static final int GALLERY_GRID=73,GALLERY_OVERVIEW=74;
+    static final int CALIBRATION=75;
+    static final int CALIBRATION_ALL=77;
+    static final int CACHE_PREVIEWS=78;
+    static final int PREVIEW_BASELINE=79,BASELINE_DETAIL=80;
+    static final int EXPORT_CAMERA_INFO=89;
+    private static final String[] BASELINE_KEYS={"color-mode","contrast","saturation","light-balance-for-white-balance","color-compensation-for-white-balance"};
+    static final int LIVE_MODE=6,LIVE_KEY=76;
+    static final int LIVE_MODE_BASE=120,LIVE_KEY_BASE=130;
     static final int APERTURE=60,SHUTTER=61,EV=62,FOCUS_AREA=63,FOCUS_POINT=64,FACE=65,FLASH=66,FLASH_EV=67,CANCEL_CAPTURE=68;
     static final int CAPTURE_CATEGORY=100,LUT_CATEGORY=101,DISPLAY_CATEGORY=102,CONTROLS_CATEGORY=103,TOOLS_CATEGORY=104,SIZE_BASE=110;
-    private static final int ROOT=0,CAPTURE_PAGE=1,DISPLAY_PAGE=3,CONTROLS_PAGE=4,SIZE_PAGE=6,BINDINGS_PAGE=7,EXPOSURE_PAGE=8;
-    private static final String[] TITLES={"Settings","Capture & focus","LUT & output","Display","Native controls","Tools","Capture text size","Button assignments","Exposure adjustment"};
+    private static final int ROOT=0,CAPTURE_PAGE=1,LUT_PAGE=2,DISPLAY_PAGE=3,CONTROLS_PAGE=4,SIZE_PAGE=6,BINDINGS_PAGE=7,EXPOSURE_PAGE=8,LIVE_MODE_PAGE=9,LIVE_KEY_PAGE=10;
+    private static final String[] TITLES={"Settings","Capture & focus","LUT & output","Display","Native controls","Tools","Capture text size","Button assignments","Exposure adjustment","Live view mode","Live view toggle key","Style preview baseline"};
     private static final int[][] PAGES={
         {EXIT,CAPTURE_CATEGORY,LUT_CATEGORY,DISPLAY_CATEGORY,CONTROLS_CATEGORY,TOOLS_CATEGORY},
         {MODE,EXPOSURE,ISO,WB,FOCUS,FOCUS_AREA,FOCUS_POINT,FACE,13,METERING,FLASH,FLASH_EV,REFRESH,CANCEL_CAPTURE},
-        {4,5,CLEAR,6,7,SAVE_ORIGINAL,SAVE_RAW,17},
+        {4,PREVIEW_BASELINE,LIVE_MODE,CACHE_PREVIEWS,EXPORT_CAMERA_INFO,5,CLEAR,LIVE_KEY,7,SAVE_ORIGINAL,SAVE_RAW,17},
         {TEXT_SIZE,MENU_SIZE,ICON_SIZE,15,DISPLAY,GALLERY_GRID,GALLERY_OVERVIEW},
         {ASSIGNMENTS,DIALS,REFRESH},
-        {CLEAR,RENDERER,TIMING,19,18},
+        {CALIBRATION_ALL,CALIBRATION,CLEAR,RENDERER,TIMING,19,18},
         {SIZE_BASE,SIZE_BASE+1,SIZE_BASE+2,SIZE_BASE+3,SIZE_BASE+4,SIZE_BASE+5},
         bindingItems(),
-        {APERTURE,SHUTTER,EV}
+        {APERTURE,SHUTTER,EV},
+        options(LIVE_MODE_BASE,AppConfig.LIVE_NAMES.length),
+        options(LIVE_KEY_BASE,AppConfig.LIVE_KEYS.length),
+        options(BASELINE_DETAIL,9)
     };
+    private static int[] options(int base,int count){int[] ids=new int[count];for(int i=0;i<count;i++)ids[i]=base+i;return ids;}
     private static int[] bindingItems(){int[] ids=new int[NativeBindings.KEYS.length];for(int i=0;i<ids.length;i++)ids[i]=BINDINGS+i;return ids;}
     private static final String[][] ITEMS={
         {"Exit app","Finish pending save, then return to native camera"},
@@ -30,7 +42,7 @@ final class SettingsMenu {
         {"UI renderer",""},{"Measure menu UI",""},
         {"LUT selection","Browse SD LUTs / built-in slay Neon"},
         {"Cache all LUTs","Reuse valid binaries; generate missing or stale caches"},
-        {"Live colour","Original colour / fixed"},
+        {"Live view mode",""},
         {"Save mode","Use the original JPEG and RAW toggles"},
         {"Exposure mode","Camera setting"},
         {"Shutter / aperture / EV","OK: open adjustments"},
@@ -56,6 +68,8 @@ final class SettingsMenu {
     private int sizeKind;
     private boolean configReady,configSaving,configFailed;
     private boolean saveOriginal,saveRaw,outputFailed;
+    private int liveMode,liveKey;private boolean liveFailed;
+    void preview(int mode,int key,boolean failed){liveMode=mode;liveKey=key;liveFailed=failed;}
     private int galleryGrid=4;private boolean galleryOverview=true,galleryFailed;
     void gallery(int grid,boolean overview,boolean failed){galleryGrid=grid;galleryOverview=overview;galleryFailed=failed;}
     void outputs(boolean original,boolean raw,boolean failed){saveOriginal=original;saveRaw=raw;outputFailed=failed;}
@@ -80,6 +94,8 @@ final class SettingsMenu {
     void move(int step){select(selected()+step);}
     boolean canChooseSize(){return configReady&&!configSaving;}
     int chosenPercent(){return page==SIZE_PAGE?AppConfig.PERCENTS[selected()]:0;}
+    int chosenPreview(){return page==LIVE_MODE_PAGE?selected():page==LIVE_KEY_PAGE?AppConfig.LIVE_KEYS[selected()]:-1;}
+    boolean choosingPreviewKey(){return page==LIVE_KEY_PAGE;}
     boolean enter(){
         int id=selectedItem();
         if(id>=CAPTURE_CATEGORY&&id<=TOOLS_CATEGORY){page=id-CAPTURE_CATEGORY+1;return true;}
@@ -88,12 +104,14 @@ final class SettingsMenu {
             for(int i=0;i<AppConfig.PERCENTS.length;i++)if(AppConfig.PERCENTS[i]==percents[sizeKind])select(i);return true;
         }
         if(id==ASSIGNMENTS){page=BINDINGS_PAGE;return true;}
+        if(id==PREVIEW_BASELINE){page=11;return true;}
         if(id==EXPOSURE){page=EXPOSURE_PAGE;return true;}
+        if(id==LIVE_MODE||id==LIVE_KEY){page=id==LIVE_MODE?LIVE_MODE_PAGE:LIVE_KEY_PAGE;select(id==LIVE_MODE?liveMode:AppConfig.liveKeyIndex(liveKey));return true;}
         return false;
     }
     boolean back(){
         if(root())return false;
-        page=page==SIZE_PAGE?DISPLAY_PAGE:page==BINDINGS_PAGE?CONTROLS_PAGE:page==EXPOSURE_PAGE?CAPTURE_PAGE:ROOT;return true;
+        page=page==SIZE_PAGE?DISPLAY_PAGE:page==BINDINGS_PAGE?CONTROLS_PAGE:page==EXPOSURE_PAGE?CAPTURE_PAGE:page==LIVE_MODE_PAGE||page==LIVE_KEY_PAGE||page==11?LUT_PAGE:ROOT;return true;
     }
     static String control(int id){
         switch(id){
@@ -105,6 +123,15 @@ final class SettingsMenu {
         }
     }
     String label(int index){
+        if(index==EXPORT_CAMERA_INFO)return "Export camera info";
+        if(index==PREVIEW_BASELINE)return baselineMatches()?"Style preview baseline":"Style preview warning";
+        if(index>=BASELINE_DETAIL&&index<BASELINE_DETAIL+9)return new String[]{"Creative Style","Contrast","Saturation","WB A-B offset","WB G-M offset","When settings differ","Capture settings","Auto white balance / exposure","Matrix/gamma preview"}[index-BASELINE_DETAIL];
+        if(index==CACHE_PREVIEWS)return "Cache all preview fits";
+        if(index>=LIVE_KEY_BASE)return AppConfig.LIVE_KEY_NAMES[index-LIVE_KEY_BASE];
+        if(index>=LIVE_MODE_BASE)return AppConfig.LIVE_NAMES[index-LIVE_MODE_BASE];
+        if(index==LIVE_KEY)return "Live view toggle key";
+        if(index==CALIBRATION)return "Calibrate original six styles";
+        if(index==CALIBRATION_ALL)return "Calibrate all styles";
         if(index==GALLERY_GRID)return "Gallery tiles";if(index==GALLERY_OVERVIEW)return "Zoom position overview";
         if(index==SAVE_ORIGINAL)return "Save original JPEG";if(index==SAVE_RAW)return "Save RAW";
         if(index==MENU_SIZE)return "Menu text size";if(index==ICON_SIZE)return "Icon size";
@@ -114,6 +141,24 @@ final class SettingsMenu {
         return index<BINDINGS?ITEMS[index][0]:index==DISPLAY?"Display geometry":index==DIALS?"Native dial preferences":NativeBindings.LABELS[index-BINDINGS];
     }
     String value(int index,boolean measuring,boolean clearing){
+        if(index==EXPORT_CAMERA_INFO)return "For PC cache builder / LUTLITE/CONFIG/CAMERA.INF";
+        if(index==PREVIEW_BASELINE)return (snapshot==null?"Readback pending":baselineMatches()?"Standard / all offsets zero":"Expected Standard / C0 S0 WB0")+" / OK: details";
+        if(index>=BASELINE_DETAIL&&index<BASELINE_DETAIL+9){
+            int row=index-BASELINE_DETAIL;
+            if(row<5){String current=snapshot==null?"--":snapshot.raw(BASELINE_KEYS[row]);return (baselineMatches(row)?"OK: ":"Warning: ")+current+" / expected "+(row==0?"standard":"0");}
+            return new String[]{"Preview may differ from the saved LUT image","Your settings are kept; no automatic normalization","Allowed / changes do not require new fits","Cached per LUT / no Standard baseline required"}[row-5];
+        }
+        if(index==CACHE_PREVIEWS)return "All LUTs / Standard, C0 S0 WB0 + matrix/gamma";
+        if(index>=LIVE_MODE_BASE){
+            if(!configReady)return "Loading SD config...";
+            if(configSaving)return "Saving to SD...";
+            boolean current=index>=LIVE_KEY_BASE?AppConfig.LIVE_KEYS[index-LIVE_KEY_BASE]==liveKey:index-LIVE_MODE_BASE==liveMode;
+            return (current?"Current / ":"")+(current&&liveFailed?"Not saved / OK: retry":"OK: apply and save to SD");
+        }
+        if(index==LIVE_MODE||index==LIVE_KEY)return !configReady?"Loading SD config...":
+            (index==LIVE_MODE?AppConfig.LIVE_NAMES[liveMode]:AppConfig.LIVE_KEY_NAMES[AppConfig.liveKeyIndex(liveKey)])+" / "+(liveFailed?"Not saved / select again to retry":"OK: select");
+        if(index==CALIBRATION)return "Original six-style design / up to 158 JPEGs";
+        if(index==CALIBRATION_ALL)return "All 13 A7 II styles / one setup / up to 365 JPEGs";
         if(index==GALLERY_GRID||index==GALLERY_OVERVIEW)return !configReady?"Loading SD config...":
             (index==GALLERY_GRID?galleryGrid+" x "+galleryGrid:galleryOverview?"On":"Off")+" / "+(galleryFailed?"Not saved / OK: retry":index==GALLERY_GRID?"OK: cycle 2, 3, 4, 5":"OK: toggle / gallery C1");
         if(index==7)return saveOriginal?"Graded + original JPEG":saveRaw?"Graded JPEG + RAW":"Graded JPEG only";
@@ -141,7 +186,7 @@ final class SettingsMenu {
         }
         if(index==RENDERER)return canvas?"Canvas / press OK to switch":"Widgets / press OK to switch";
         if(index==TIMING)return measuring?"On / press OK to stop and log":"Off / optional comparison timings";
-        if(index==CLEAR)return clearing?"Clearing...":"Remove compiled caches";
+        if(index==CLEAR)return clearing?"Clearing...":"Remove compiled LUT and preview-fit caches";
         if(index==DISPLAY)return geometry;
         if(index>=BINDINGS)return snapshot==null?"Not read yet":index==DIALS?snapshot.dials:snapshot.binding(index-BINDINGS);
         if(index==ASSIGNMENTS)return "Read only / OK to view native assignments";
@@ -154,4 +199,10 @@ final class SettingsMenu {
         return ITEMS[index][1];
     }
     String placeholder(){return label(selectedItem())+": not implemented yet.";}
+    private boolean baselineMatches(){for(int i=0;i<5;i++)if(!baselineMatches(i))return false;return true;}
+    private boolean baselineMatches(int row){
+        if(snapshot==null)return false;String value=snapshot.raw(BASELINE_KEYS[row]);
+        if(row==0)return "standard".equals(value);
+        try{return Integer.parseInt(value)==0;}catch(NumberFormatException e){return false;}
+    }
 }

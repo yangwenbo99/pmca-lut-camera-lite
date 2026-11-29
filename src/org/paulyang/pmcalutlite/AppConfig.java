@@ -12,6 +12,18 @@ final class AppConfig {
     static final int[] PERCENTS={80,100,120,140,170,200};
     static final String ORIGINAL="save_original_jpeg",RAW="save_raw";
     static final String GRID="gallery_grid",OVERVIEW="gallery_overview";
+    static final String LIVE="live_view_mode",LIVE_KEY="live_view_key";
+    static final String[] LIVE_NAMES={"Off","Creative Style","3x3 matrix + gamma"};
+    static final int[] LIVE_KEYS={0,622,623,588,595,513};
+    static final String[] LIVE_KEY_NAMES={"None","Custom 1","Custom 2","Custom button","Delete button","Soft key B"};
+    static int liveKeyIndex(int key){for(int i=0;i<LIVE_KEYS.length;i++)if(LIVE_KEYS[i]==key)return i;return 0;}
+    private static int integer(Properties p,String key){try{return Integer.parseInt(p.getProperty(key,"0"));}catch(NumberFormatException e){return 0;}}
+    private static int live(Properties p){int n=integer(p,LIVE);return n>=0&&n<3?n:0;}
+    static synchronized int[] preview(File file)throws IOException{Properties p=read(file);return new int[]{live(p),LIVE_KEYS[liveKeyIndex(integer(p,LIVE_KEY))]};}
+    static synchronized void savePreview(File file,int mode,int key)throws IOException{
+        if(mode<0||mode>2||LIVE_KEYS[liveKeyIndex(key)]!=key)throw new IllegalArgumentException("Unsupported preview preference");
+        Properties p=read(file);p.setProperty(LIVE,String.valueOf(mode));p.setProperty(LIVE_KEY,String.valueOf(key));publish(file,p,RENAME);
+    }
     private static int grid(Properties values){try{int n=Integer.parseInt(values.getProperty(GRID,"4"));return n>=2&&n<=5?n:4;}catch(NumberFormatException e){return 4;}}
     static synchronized int galleryGrid(File file)throws IOException{return grid(read(file));}
     static synchronized boolean galleryOverview(File file)throws IOException{return Boolean.parseBoolean(read(file).getProperty(OVERVIEW,"true"));}
@@ -72,6 +84,7 @@ final class AppConfig {
             Properties values=new Properties();
             for(int kind=0;kind<SCALES.length;kind++)values.setProperty(SCALES[kind],String.valueOf(percent(source,kind)));
             values.setProperty("selected_lut",source.getProperty("selected_lut","@SLNEON"));
+            values.setProperty(LIVE,String.valueOf(live(source)));values.setProperty(LIVE_KEY,String.valueOf(LIVE_KEYS[liveKeyIndex(integer(source,LIVE_KEY))]));
             values.setProperty(GRID,String.valueOf(grid(source)));values.setProperty(OVERVIEW,source.getProperty(OVERVIEW,"true"));
             boolean original=Boolean.parseBoolean(source.getProperty(ORIGINAL));
             values.setProperty(ORIGINAL,String.valueOf(original));values.setProperty(RAW,String.valueOf(!original&&Boolean.parseBoolean(source.getProperty(RAW))));

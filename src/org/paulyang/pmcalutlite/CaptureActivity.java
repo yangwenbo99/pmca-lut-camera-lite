@@ -22,6 +22,9 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private boolean finder;
     private boolean configLoaded,savingConfig,configSaveFailed;
     private boolean saveOriginal,saveRaw,outputSaveFailed;
+    private int liveMode,liveKey,liveHeld,livePreference;
+    private boolean liveSaveFailed,liveReported;
+    private String liveText="Preview off";
     private CameraSession session;
     private DisplaySession display;
     private LogWriter logs;
@@ -33,6 +36,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private LutView luts;
     private GalleryView gallery;
     private GalleryDelete galleryDelete;
+    private CalibrationView calibrationView;
     private int galleryTiles=4;private boolean galleryOverview=true,gallerySaveFailed;
     private boolean galleryOpening,galleryLaunchPending,galleryPlayHeld,galleryDraining;
     private int galleryGeneration;
@@ -87,6 +91,14 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             public void adjustment(final String key){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing)readout.adjustment(key);}});}
             public void viewfinder(final ViewfinderState value){ui.post(new Runnable(){public void run(){if(!destroyed&&!closing){viewfinder.snapshot(value);previewAspect=value.aspect;if(editor!=null)editor.geometry(previewAspect,iconPixelAspect,finder);}}});}
             public void focusHold(final boolean held){ui.post(new Runnable(){public void run(){if(!destroyed)iconRail.focusHold(held);}});}
+            public void preview(final int mode,final String text,final boolean baselineWarning){ui.post(new Runnable(){public void run(){
+                if(destroyed||closing)return;liveReported=true;liveMode=mode;liveText=text;
+                iconRail.previewWarning(baselineWarning);
+                configMenuState();updateStatus();
+            }});}
+            public void previewSelection(final int mode){ui.post(new Runnable(){public void run(){
+                if(destroyed||closing)return;livePreference=mode;saveLivePreferences();
+            }});}
             public void model(final String value){ui.post(new Runnable(){public void run(){
                 if(destroyed||closing)return;cameraModel=value;layoutRail();
             }});}
@@ -149,7 +161,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         FrameLayout.LayoutParams rail=(FrameLayout.LayoutParams)iconRail.getLayoutParams();
         boolean wide=ReadoutLayout.right(legacyLayout,physicalAspect,root.getWidth(),root.getHeight());
         int gravity=(wide?Gravity.RIGHT:Gravity.LEFT)|Gravity.TOP;
-        rail.gravity=gravity;rail.topMargin=headerHeight+8;rail.width=AppConfig.pixels(48,iconPercent);rail.height=AppConfig.pixels(168,iconPercent);
+        rail.gravity=gravity;rail.topMargin=headerHeight+8;rail.width=AppConfig.pixels(48,iconPercent);rail.height=AppConfig.pixels(200,iconPercent);
         iconRail.setLayoutParams(rail);iconRail.scale(iconPercent);
         int height=readout.layoutHeight(wide,textPercent);
         FrameLayout.LayoutParams bottom=(FrameLayout.LayoutParams)readout.getLayoutParams();
@@ -171,20 +183,38 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         }
     }
     private void loadConfig(){configWorker.execute(new Runnable(){public void run(){
-        final int[] loaded={100,100,100,4};final boolean[] outputs={false,false,true};String failure=null;
+        final int[] loaded={100,100,100,4,0,0};final boolean[] outputs={false,false,true};String failure=null;
         try{for(int kind=0;kind<3;kind++)loaded[kind]=AppConfig.scale(configFile,kind);
             boolean[] saved=AppConfig.outputs(configFile);outputs[0]=saved[0];outputs[1]=saved[1];
             loaded[3]=AppConfig.galleryGrid(configFile);outputs[2]=AppConfig.galleryOverview(configFile);
+            int[] preview=AppConfig.preview(configFile);loaded[4]=preview[0];loaded[5]=preview[1];
         }catch(Exception e){failure=e.toString();}
         final String error=failure;
         ui.post(new Runnable(){public void run(){
             if(destroyed||closing)return;configLoaded=true;textPercent=loaded[0];menuPercent=loaded[1];iconPercent=loaded[2];saveOriginal=outputs[0];saveRaw=outputs[1];galleryTiles=loaded[3];galleryOverview=outputs[2];layoutRail();configMenuState();
+            liveKey=loaded[5];livePreference=loaded[4];if(!liveReported)liveMode=loaded[4];configMenuState();
             record("ui_config_load",error==null?"scales="+java.util.Arrays.toString(loaded):error);
             if(error!=null)Toast.makeText(CaptureActivity.this,"Could not read SD config; using default text size.",Toast.LENGTH_LONG).show();
         }});
     }});}
     private void configMenuState(){
-        if(settings!=null){settings.scales(textPercent,menuPercent,iconPercent,configLoaded,savingConfig,configSaveFailed);settings.outputs(saveOriginal,saveRaw,outputSaveFailed);settings.gallery(galleryTiles,galleryOverview,gallerySaveFailed);}
+        if(settings!=null){settings.scales(textPercent,menuPercent,iconPercent,configLoaded,savingConfig,configSaveFailed);settings.outputs(saveOriginal,saveRaw,outputSaveFailed);settings.gallery(galleryTiles,galleryOverview,gallerySaveFailed);settings.preview(liveMode,liveKey,liveSaveFailed);}
+    }
+    private void previewPreference(boolean key,int value){
+        if(!configLoaded||savingConfig||closing)return;
+        if(key){liveKey=value;saveLivePreferences();}
+        else session.selectPreview(value);
+    }
+    private void saveLivePreferences(){
+        // A temporary hot-key mode must not leak into a later key-binding save.
+        final int mode=livePreference,key=liveKey;configMenuState();
+        configWorker.execute(new Runnable(){public void run(){
+            String failure=null;try{AppConfig.savePreview(configFile,mode,key);}catch(Exception e){failure=e.toString();}
+            final String error=failure;ui.post(new Runnable(){public void run(){
+                if(destroyed)return;liveSaveFailed=error!=null;configMenuState();record("preview_config_save",error==null?"mode="+mode+" key="+key:error);
+                if(error!=null)Toast.makeText(CaptureActivity.this,"Live view preference applies now; SD save failed.",Toast.LENGTH_LONG).show();
+            }});
+        }});
     }
     private void saveGalleryPreferences(){
         final int tiles=galleryTiles;final boolean overview=galleryOverview;configMenuState();
@@ -245,6 +275,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         String error=journal.error();
         String value=exiting?"Returning to native camera":(closing?"Closing / ":"")+stage+
             (timed()?" / "+((SystemClock.elapsedRealtime()-stageAt)/1000)+" s":"")+" / "+(error.length()>0?"Log error: "+error:stageDetail);
+        if(!closing&&"Ready".equals(stage)&&error.length()==0)value=liveText+" / "+stageDetail;
         if(!value.contentEquals(title.getText()))title.setText(value);
     }
     private final Runnable tick=new Runnable(){public void run(){
@@ -257,7 +288,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     }};
     private void record(String name,String value){String line=SystemClock.elapsedRealtime()+" session="+sessionId+" "+name+" "+value;android.util.Log.i("LutLite",line);logs.write(line);}
     private void openIfReady(){if(active&&cameraSetupReady&&surfaceReady&&!opening&&!closing){opening=true;session.open(surface.getHolder());}}
-    private void close(){if(closing)return;closeMenu();closing=true;captureReady=false;stageDetail="Waiting for camera";updateStatus();session.close();}
+    private void close(){if(closing)return;if(calibrationView!=null)calibrationView.dispose();closeMenu();closing=true;captureReady=false;stageDetail="Waiting for camera";updateStatus();session.close();}
     private void exit(){exitRequested=true;record("exit_request",stage);close();if(session.released())nativeExit();}
     private void nativeExit(){
         if(exiting||destroyed||!active)return;exiting=true;updateStatus();record("native_exit_requested","");
@@ -272,7 +303,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private void imageDisplay(){if(display!=null)display.image(image!=null||gallery!=null||(lutOpen()&&luts.hasPreview()));}
     private void clearImage(){review.setImageBitmap(null);if(image!=null){image.recycle();image=null;}imageDisplay();}
     private void showViewfinder(){clearImage();review.setVisibility(View.INVISIBLE);overlayVisibility();}
-    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!lutOpen()&&!galleryOpen()&&!controlActive?View.VISIBLE:View.INVISIBLE);}
+    private void overlayVisibility(){viewfinder.setVisibility(overlaysVisible&&image==null&&!menuOpen()&&!lutOpen()&&!galleryOpen()&&!controlActive&&calibrationView==null?View.VISIBLE:View.INVISIBLE);}
     private boolean galleryOpen(){return galleryOpening||gallery!=null;}
     private void openGallery(){
         if(closing||galleryOpen()||galleryDraining||!captureReady||!configLoaded){Toast.makeText(this,"Wait for the camera, SD config and previous gallery read to finish.",Toast.LENGTH_SHORT).show();return;}
@@ -309,7 +340,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     }
     private boolean menuOpen(){return settings!=null&&settings.getVisibility()==View.VISIBLE;}
     private boolean lutOpen(){return luts!=null&&luts.getVisibility()==View.VISIBLE;}
-    private void openLuts(boolean cacheAll){
+    private void openLuts(int command){
         if(closing)return;
         if(luts==null){
             luts=new LutView(this,new LutView.Host(){
@@ -320,7 +351,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         }
         UiText.scale(luts,menuPercent);
         lutGeneration++;settings.setVisibility(View.INVISIBLE);showViewfinder();luts.open(legacyLayout,iconPixelAspect);overlayVisibility();
-        lutAction(cacheAll?LutMenu.ALL:LutMenu.RESCAN,null);
+        lutAction(command,null);
     }
     private void leaveLuts(){
         lutGeneration++;if(luts!=null)luts.hide();imageDisplay();if(settings!=null)settings.resumeMenu();overlayVisibility();
@@ -335,20 +366,22 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
             java.util.List<LutFiles.Entry> entries;
             Bitmap[] pictures;
             String result="",selected;
-            public void run(LutCapture capture)throws Exception{
+            public void run(LutCapture capture,java.util.Map<String,java.util.Map<String,String>> capabilities,boolean matrixSupported)throws Exception{
                 if(generation!=lutGeneration)return;
                 selected=capture.lutId();
                 if(command==LutMenu.SELECT){result=capture.selectLut(entry,true);selected=capture.lutId();}
                 else if(command==LutMenu.GENERATE)result=capture.generateLut(entry);
+                else if(command==LutMenu.EXPORT_INFO)result=capture.exportCameraInfo(capabilities,matrixSupported);
                 else if(command==LutMenu.PREVIEW){pictures=capture.previewLut(entry);result="Preview: "+entry.label();}
                 else if(command==LutMenu.CLEAR){int count=LutCacheFiles.clear(CaptureActivity.this);result="Cleared "+count+" cache entries; active look retained.";}
                 else{
                     entries=LutFiles.scan(LutCapture.userDirectory());
-                    if(command==LutMenu.ALL){
-                        result=capture.cacheAll(entries,new LutCapture.CacheProgress(){public boolean next(int index,int total,String name){
+                    if(command==LutMenu.ALL||command==LutMenu.FIT_ALL){
+                        LutCapture.CacheProgress progress=new LutCapture.CacheProgress(){public boolean next(int index,int total,String name){
                             if(generation!=lutGeneration)return false;
                             lutStatus(generation,"Caching "+index+" / "+total+": "+name,true);return true;
-                        }});
+                        }};
+                        result=command==LutMenu.ALL?capture.cacheAll(entries,progress):capture.cachePreviews(entries,capabilities,matrixSupported,progress);
                     }else result=(entries.size()-1)+" SD LUTs / OK: select / MENU: back";
                 }
             }
@@ -361,7 +394,7 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 if(pictures!=null){luts.preview(pictures,entry);imageDisplay();}
                 record("lut_operation","command="+command+" "+(error==null?result:error));
             }});}
-        });
+        },command==LutMenu.FIT_ALL||command==LutMenu.EXPORT_INFO,command==LutMenu.EXPORT_INFO);
     }
     private void openControl(String key){
         controlReturnMenu=menuOpen()&&!"magnifier".equals(key);controlActive=true;controlGeneration++;
@@ -388,6 +421,18 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
         if(settings!=null)settings.setVisibility(View.INVISIBLE);showViewfinder();ensureEditor();editor.show(value);editor.setVisibility(View.VISIBLE);
     }
     private int menuTraceRemaining;
+    private void openCalibration(final boolean allStyles){
+        if(closing||!captureReady||savingConfig){Toast.makeText(this,"Wait until the camera is ready.",Toast.LENGTH_SHORT).show();return;}
+        closeMenu();showViewfinder();
+        calibrationView=new CalibrationView(this,menuPercent,allStyles,new CalibrationView.Host(){
+            public void start(){final CalibrationView view=calibrationView;session.calibrate(allStyles,new CameraSession.CalibrationChange(){public void update(final String text,final boolean running,final boolean complete){ui.post(new Runnable(){public void run(){
+                if(!destroyed&&!closing&&active&&calibrationView==view)view.status(text,running,complete);
+            }});}});}
+            public void stop(){session.cancel();}
+            public void close(){calibrationView.dispose();root.removeView(calibrationView);calibrationView=null;menuKeys.blockShutter();overlayVisibility();}
+            public void exit(){CaptureActivity.this.exit();}
+        });root.addView(calibrationView,new FrameLayout.LayoutParams(-1,-1));overlayVisibility();
+    }
     private void openMenu(){
         if(closing||!active)return;
         if(galleryOpen()){closeGallery();return;}
@@ -405,10 +450,12 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
                 public void toggleOutput(boolean raw){CaptureActivity.this.toggleOutput(raw);}
                 public void galleryPreference(boolean grid){if(!configLoaded||savingConfig||closing)return;
                     if(!gallerySaveFailed){if(grid)galleryTiles=galleryTiles==5?2:galleryTiles+1;else galleryOverview=!galleryOverview;}saveGalleryPreferences();}
+                public void previewPreference(boolean key,int value){CaptureActivity.this.previewPreference(key,value);}
                 public void editControl(String key){CaptureActivity.this.openControl(key);}
                 public void cancelCapture(){session.cancel();}
-                public void lutMenu(boolean cacheAll){openLuts(cacheAll);}
+                public void lutMenu(int command){openLuts(command);}
                 public void gallery(){openGallery();}
+                public void calibration(boolean allStyles){openCalibration(allStyles);}
                 public void event(String name,String value){record(name,value);}
             });
             root.addView(settings,new FrameLayout.LayoutParams(-1,-1));
@@ -467,6 +514,16 @@ public final class CaptureActivity extends Activity implements SurfaceHolder.Cal
     private static boolean code(KeyEvent e,int n){return e.getKeyCode()==n||e.getScanCode()==n;}
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         int physical=NativeBindings.physical(e.getKeyCode(),e.getScanCode());
+        if(liveHeld!=0&&physical==liveHeld){if(e.getAction()==KeyEvent.ACTION_UP)liveHeld=0;return true;}
+        if(liveKey!=0&&physical==liveKey&&calibrationView==null&&!menuOpen()&&!lutOpen()&&!controlActive&&!galleryOpen()){
+            if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0){
+                liveHeld=physical;if(configLoaded&&!savingConfig&&!closing)session.cyclePreview();
+            }return true;
+        }
+        if(calibrationView!=null){
+            if(NativeBindings.modeKey(physical)&&e.getAction()==KeyEvent.ACTION_DOWN)session.modeControl(physical);
+            return calibrationView.key(physical,e.getKeyCode(),e.getAction(),e.getRepeatCount());
+        }
         if(physical==207&&!lutOpen()&&(galleryOpen()||(!menuOpen()&&!controlActive)||galleryPlayHeld)){
             if(e.getAction()==KeyEvent.ACTION_UP)galleryPlayHeld=false;
             else if(e.getAction()==KeyEvent.ACTION_DOWN&&e.getRepeatCount()==0&&!galleryPlayHeld){galleryPlayHeld=true;if(galleryOpen())closeGallery();else openGallery();}

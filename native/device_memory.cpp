@@ -15,6 +15,7 @@
 #include <cerrno>
 #include <memory>
 #include "uyvy.hpp"
+#include "preview_fit.hpp"
 #include "device_memory_span.hpp"
 #include "device_memory_api.hpp"
 #include "review_argb.hpp"
@@ -141,6 +142,14 @@ extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Nat
     return e->NewStringUTF(reinterpret_cast<CachedLut*>(cache)->loadInfo.c_str());
 }
 extern "C" JNIEXPORT void JNICALL Java_io_github_englandlobster_lutcamera_Native_releaseDeviceLut(JNIEnv*,jclass,jlong cache){delete reinterpret_cast<CachedLut*>(cache);}
+extern "C" JNIEXPORT jstring JNICALL Java_io_github_englandlobster_lutcamera_Native_fitPreview(JNIEnv* e,jclass,jlong cache,jstring digest){
+    try{
+        if(!cache||!digest)throw std::runtime_error("missing prepared LUT or digest");
+        const char* chars=e->GetStringUTFChars(digest,nullptr);if(!chars)return nullptr;
+        std::string id(chars);e->ReleaseStringUTFChars(digest,chars);
+        return e->NewStringUTF(sl::fit_preview(reinterpret_cast<CachedLut*>(cache)->lut).profile(id).c_str());
+    }catch(const std::exception& error){e->ThrowNew(e->FindClass("java/lang/IllegalStateException"),error.what());return nullptr;}
+}
 extern "C" JNIEXPORT void JNICALL Java_io_github_englandlobster_lutcamera_Native_applyLutArgb(JNIEnv* e,jclass,jlong cache,jintArray colours){
     try{
         if(!cache||!colours)throw std::runtime_error("missing LUT or preview pixels");

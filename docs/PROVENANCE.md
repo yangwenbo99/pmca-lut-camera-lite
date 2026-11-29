@@ -9,7 +9,7 @@ into Lite. Reflection calls existing Sony firmware interfaces.
 | `capture-test` 0.4, independently authored GPL source | Working sequence/open/options/partial-setting protocol, single-shot lifecycle and exit; Lite separates the coordinator and processing worker and adds an owned static thumbnail |
 | `capture-test` `Exit`, `Journal`, `LogWriter` | Compiled from selected source with package relocation; logger thread renamed. Behavioural log tests also run against the relocated classes |
 | Original `android/platform/SonyGraphicsPrecision.java` | Original GPL runtime-interface wrapper; package relocation only |
-| Original `android/capture/CaptureMemoryMap.java` | GPL exact platform/pixel/revision selector and hash checks; package relocation only. Two bundled entries generated from `config/capture-maps.json` |
+| Original `android/capture/CaptureMemoryMap.java` | GPL exact platform/pixel/revision selector. Bundled-map hash enforcement removed; size checks retained. Two bundled entries generated from `config/capture-maps.json` |
 | Original `native/core`, `lut_cache`, `uyvy`, `device_memory` and headers | Compiled directly; JNI entry symbols renamed by build definitions. Exact full-grid engine, one worker, 8 MiB cache; bounded thumbnail generated in the grading pass |
 | New Lite Activity/coordinator/tests | Independently implemented plain English UI and async integration |
 | Original `android/storage/JpegPreview.java` and `android-tests/JpegPreviewTest.java` | GPL MPF/EXIF reader and synthetic fixtures adapted for 0.1.37 gallery trials; English errors, compact formatting, package relocation and expanded orientation cases |
@@ -76,6 +76,71 @@ Gallery UI, worker integration, discovery and zoom geometry are independently
 implemented. Sony index/screen-nail signatures follow the original GPL
 `SonyPhotoPreview`; no Sony-developed viewer, layouts or artwork is copied.
 `SOURCES.json` records `gallery_mode` and `version_name` as well as source hashes.
+
+Bundled `SLNEON.CUB`, `SAMPLE.JPG` and memory maps are not restricted to fixed
+content hashes. Replacing those build inputs does not require updating hash
+constants. Memory-map sizes must still match the catalog. The bundled LUT is
+refreshed from the installed APK when loaded; editable SD LUTs belong in
+`LUTLITE/LUTS`. Compiled LUT caches still use the actual source content hash and
+their own checksum to detect stale or damaged cache data.
+
+## Calibration sources
+
+The 0.1.44 calibration plan, manifest, UI and lifecycle integration are independently
+implemented GPL project code. Native colour parameter names/ranges and the
+magenta-positive WB convention were cross-checked against public
+[Recipe Lab Params.java at 53754b3](https://github.com/voxivoid/recipe-lab-sony-pmca/blob/53754b3196495e9d6c0b1f5dccbec3cf1a56fdd7/src/com/voxivoid/recipelab/Params.java).
+No Recipe Lab implementation, native-memory patching code or Sony application
+implementation/artwork is included in this change. Capture/development uses the
+existing Lite/GPL pipeline described above.
+
+`tools/calibrate.py`, the offline annotation page and synthetic checker tests are
+independently implemented GPL project code. Workstation dependencies are NumPy,
+OpenCV and Pillow/LittleCMS, installed separately rather than bundled into the APK.
+Synthetic test colours are illustrative, not certified checker reference data.
+
+0.1.48's supplementary capture design and analyzer extension are independently
+implemented project code. The seven additional style identifiers come from the
+owner's A7 II parameter manifest. Monochrome/Sepia response tables must come from
+new measurements; no synthetic response is substituted into the bundled profile.
+
+0.1.50 supersedes the six-style bundle with the owner's RUN0003 fitted candidate
+(`config/A7II-FIT.json`). Its source/hash identifies the complete model, explicit
+startup exclusions, remaining CV failures and the owner-authorized linear estimate
+for obstructed Neutral contrast −3 (shot 74). The estimate is labelled as synthetic
+and derived only from that run's Neutral −2/−1 captures. The reusable fitter,
+review recipe and exporter are included in the source hash manifest. LTCAL002
+stores the fitted interaction coefficients and tonal WB without substituting old
+run tables. See [test-profile provenance](LIVE_PREVIEW_TEST.md).
+
+## Live-preview sources (0.1.46)
+
+The original GPL LUT Camera repository at observed HEAD
+`e1829c9ce02f441e4c2c9a49f1ee6d6d0aad375a` supplies the matrix fitter, profile parser
+and runtime gamma driver. Actual source-file hashes (including upstream local work):
+
+| File | SHA-256 |
+| --- | --- |
+| `native/preview_fit.cpp` | `1dd4d9ad2fa0c315c8f93a557eb831bc77a812473e0a4ec183704fe8d3b58cd9` |
+| `native/preview_fit.hpp` | `7a2e9beceed3a8b761b3e0d4792933314dc07532a78a9fa567e5a05951afec1e` |
+| `android/preview/NativePreviewProfile.java` | `907e6a40f349823fa10d8dd4def0c55ff67a1a8e829e70ef498bf9436fb1d1af` |
+| `android/preview/CameraNativePreviewDriver.java` | `8c57b98cd1839b8ab2d5b02fb5c41c29ca83dc458deb522068ccd3405efc942a` |
+
+The native fitter is copied unchanged; Java packages are relocated and the driver's
+old session-interface declaration is removed. Lite adds the loaded-handle JNI entry,
+per-style response fitter/exporter, transactional owner, worker/barrier integration,
+preferences/UI and regression tests. The original GPL `PreviewCaptureBarrier`
+informed the restore/new-preview-notification ordering. No Sony application code
+or artwork is included.
+
+`config/A7II.json` is the reviewed numerical response derived from the owner's
+RUN0002 JPEGs (source SHA-256
+`515eeacea76da555efd1b1a24616da6f9d45eb38e608d464fa3b4ba716f5a759`). The original
+rejected report is preserved locally. `tools/export_calibration.py` generates
+`android-assets/A7II.CAL` (35,078 bytes, SHA-256
+`1255c71772788c424e0e3122135e872a60f3893cd3d5dc265c6ce80b386b6282`). These are
+measurement tables/provenance, not checker artwork or a certified reference table.
+The APK source manifest hashes both artifacts and both calibration tools.
 
 ## Current LUT and sample assets
 

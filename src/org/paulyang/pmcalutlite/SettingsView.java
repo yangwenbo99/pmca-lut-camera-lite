@@ -15,7 +15,7 @@ import android.widget.TextView;
 
 /** Same fixed rows, text sizes and controller for widgets and direct Canvas. */
 final class SettingsView extends LinearLayout {
-    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void toggleOutput(boolean raw);void galleryPreference(boolean grid);void editControl(String key);void cancelCapture();void lutMenu(boolean cacheAll);void gallery();void event(String name,String value);}
+    interface Host {void closeMenu();void clearCaches();void exit();void refreshSettings();void changeTextSize(int kind,int percent);void toggleOutput(boolean raw);void galleryPreference(boolean grid);void previewPreference(boolean key,int value);void editControl(String key);void cancelCapture();void lutMenu(int command);void gallery();void calibration(boolean allStyles);void event(String name,String value);}
     private static final String HELP="Wheel/up/down: select   Left/right: page   OK: open";
     private final Host host;
     private final SettingsMenu menu=new SettingsMenu();
@@ -61,6 +61,7 @@ final class SettingsView extends LinearLayout {
     }
     void outputs(boolean original,boolean raw,boolean failed){menu.outputs(original,raw,failed);if(getVisibility()==VISIBLE)refresh(-1,-1);}
     void gallery(int grid,boolean overview,boolean failed){menu.gallery(grid,overview,failed);if(getVisibility()==VISIBLE)refresh(-1,-1);}
+    void preview(int mode,int key,boolean failed){menu.preview(mode,key,failed);if(getVisibility()==VISIBLE)refresh(-1,-1);}
     void geometry(float aspect,String description){
         pixelAspect=aspect;menu.geometry(description);
         for(CameraIcon icon:icons)icon.pixelAspect(aspect);
@@ -103,17 +104,24 @@ final class SettingsView extends LinearLayout {
     }
     private void activate(){
         int id=menu.selectedItem(),percent=menu.chosenPercent();
+        int preview=menu.chosenPreview();
+        if(preview>=0){
+            if(!menu.canChooseSize()){message.setText("Wait for the SD config operation to finish.");refresh(-1,-1);return;}
+            boolean key=menu.choosingPreviewKey();menu.back();host.previewPreference(key,preview);message.setText(HELP);refresh(-1,-1);return;
+        }
         if(percent!=0){
             if(!menu.canChooseSize()){message.setText("Wait for the SD config operation to finish.");refresh(-1,-1);return;}
             int kind=menu.sizeKind();menu.back();host.changeTextSize(kind,percent);message.setText("Size selected: "+percent+"%");refresh(-1,-1);return;
         }
         if(menu.enter()){
             pressedRow=-1;if(id==SettingsMenu.ASSIGNMENTS)host.refreshSettings();
-            message.setText(id==SettingsMenu.TEXT_SIZE?"Select a size, then OK to save. Back cancels.":HELP);refresh(-1,-1);return;
+            message.setText(id==SettingsMenu.LIVE_MODE||id==SettingsMenu.LIVE_KEY?"Select an option, then OK to save. Back cancels.":id==SettingsMenu.TEXT_SIZE?"Select a size, then OK to save. Back cancels.":HELP);refresh(-1,-1);return;
         }
+        if(id>=SettingsMenu.BASELINE_DETAIL&&id<SettingsMenu.BASELINE_DETAIL+9){message.setText(menu.value(id,false,false));return;}
         if(id==SettingsMenu.DISPLAY){message.setText("Pixel aspect: physical width/height of one UI pixel.");refresh(-1,-1);return;}
         String control=SettingsMenu.control(id);if(control!=null){host.editControl(control);return;}
         switch(id){
+            case SettingsMenu.CALIBRATION:case SettingsMenu.CALIBRATION_ALL:host.calibration(id==SettingsMenu.CALIBRATION_ALL);return;
             case SettingsMenu.GALLERY_GRID:case SettingsMenu.GALLERY_OVERVIEW:
                 if(menu.canChooseSize())host.galleryPreference(id==SettingsMenu.GALLERY_GRID);break;
             case 17:host.gallery();return;
@@ -121,7 +129,9 @@ final class SettingsView extends LinearLayout {
             case SettingsMenu.SAVE_ORIGINAL:case SettingsMenu.SAVE_RAW:
                 if(menu.canChooseSize())host.toggleOutput(id==SettingsMenu.SAVE_RAW);
                 else message.setText("Wait for the SD config operation to finish.");break;
-            case 4:case 5:host.lutMenu(id==5);return;
+            case 4:case 5:host.lutMenu(id==5?LutMenu.ALL:LutMenu.RESCAN);return;
+            case SettingsMenu.CACHE_PREVIEWS:host.lutMenu(LutMenu.FIT_ALL);return;
+            case SettingsMenu.EXPORT_CAMERA_INFO:host.lutMenu(LutMenu.EXPORT_INFO);return;
             case 15:host.refreshSettings();message.setText("Guidelines follow the native camera's grid setting. DISP hides or shows overlays.");break;
             case SettingsMenu.RENDERER:
                 boolean measuring=timing.enabled();report("switch");menu.canvas=!menu.canvas;buildRows();

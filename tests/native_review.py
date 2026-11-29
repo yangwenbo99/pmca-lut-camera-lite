@@ -23,6 +23,15 @@ binary = work / 'review-tests'
 sources = [root / 'native' / name for name in ('core.cpp', 'uyvy.cpp', 'uyvy_tests.cpp')]
 subprocess.run(['clang++', '-O2', '-std=c++11', '-pthread', *map(str, sources), '-o', str(binary)], check=True)
 subprocess.run([str(binary)], cwd=work, check=True)
+preview_binary = work / 'preview-fit-tests'
+subprocess.run(['clang++', '-O2', '-std=c++11', '-pthread', str(root / 'tests/native_preview.cpp'),
+                str(root / 'native/core.cpp'), str(root / 'native/preview_fit.cpp'), '-o', str(preview_binary)], check=True)
+profile = work / 'PREVIEW.TXT'
+subprocess.run([str(preview_binary), str(fixtures / 'ID33.CUB'), str(fixtures / 'COLOR17.CUB'), str(profile)], check=True)
+classes = Path(sys.argv[1]).resolve() / 'pure-tests'
+subprocess.run(['javac', '--release', '7', '-Xlint:-options', '-d', str(classes),
+                str(root / 'src/org/paulyang/pmcalutlite/NativePreviewProfile.java'), str(root / 'tests/MatrixProfileTest.java')], check=True)
+subprocess.run(['java', '-Xmx24m', '-cp', str(classes), 'org.paulyang.pmcalutlite.MatrixProfileTest', str(profile)], check=True)
 tests = Path(__file__).resolve().parent
 jdk = Path(os.environ['JAVA_HOME'])
 cache_binary = work / 'cache-tests'

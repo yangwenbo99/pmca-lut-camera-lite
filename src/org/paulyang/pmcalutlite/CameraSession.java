@@ -29,11 +29,14 @@ final class CameraSession {
         void viewfinder(ViewfinderState value);
         void adjustment(String key);
         void focusHold(boolean active);
+        void preview(int mode,String text,boolean baselineWarning);
+        void previewSelection(int mode);
     }
     private interface Operation {void run()throws Exception;}
-    interface LutTask {void run(LutCapture capture)throws Exception;void done(String error);}
+    interface LutTask {void run(LutCapture capture,java.util.Map<String,java.util.Map<String,String>> capabilities,boolean matrixSupported)throws Exception;void done(String error);}
     interface OutputChange {void done(String error);}
     interface GalleryChange {void done(String error);}
+    interface CalibrationChange {void update(String text,boolean running,boolean complete);}
     private interface Callback {void call(Object[] args)throws Exception;}
     private final Context context;
     private final Listener listener;
@@ -48,6 +51,11 @@ final class CameraSession {
     private boolean waitingRearm;
     private boolean lutBusy;
     private boolean browsing;
+    private CalibrationRun calibration;
+    private volatile boolean calibrating;
+    private String calibrationIdentity="";
+    private CalibrationChange calibrationChange;
+    private String calibrationFinishError;
     private int rearmShot;
     private Object shutterCallback,previewCallback;
     private final CameraSettingsReader settingsReader=new CameraSettingsReader();
@@ -58,6 +66,14 @@ final class CameraSession {
     private Camera camera;
     private LutCapture pipeline;
     private ShootingControls controls;
+    private PreviewCamera previewCamera;
+    private PreviewOwner previewOwner;
+    private PreviewFit previewFits;
+    private int previewMode,previewAction,previewBarrierGeneration;
+    private boolean previewMenu,previewHold,previewNeedsBarrier,previewBlocked;
+    private volatile boolean previewBarrier;
+    private final java.util.Set<Integer> previewHeldKeys=new java.util.HashSet<Integer>();
+    private String previewBaseline;
     private InputBatch pendingInput;
     private int adjustmentRevision;
     private final FocusFeedback feedback=new FocusFeedback();
@@ -90,11 +106,13 @@ final class CameraSession {
         pendingInput=null; // Ordered commands/callbacks fence adjustment coalescing.
         work.post(new Runnable(){public void run(){
         if(released)return;
-        try{action.run();}catch(Throwable e){event(label+"_error","stage="+stage+" "+cause(e));listener.status("Error",label+" / "+stage+": "+cause(e)+". Use Exit to leave.",false);}
+        try{action.run();}catch(Throwable e){event(label+"_error","stage="+stage+" "+cause(e));
+            if(calibration!=null)stopCalibration(label+": "+cause(e));
+            listener.status("Error",label+" / "+stage+": "+cause(e)+". Use Exit to leave.",false);}
     }});}}
     private void stage(String name,String detail){
         long now=SystemClock.elapsedRealtime();event("stage_end",stage+" ms="+(now-stageAt));stage=name;stageAt=now;
-        event("stage_begin",name);listener.status(name,detail,"Ready".equals(name)&&!closing);
+        event("stage_begin",name);listener.status(name,calibration==null?detail:calibration.progress()+" / MENU: stop / "+detail,"Ready".equals(name)&&!closing&&!calibrating);
     }
     private Object invoke(String name)throws Exception{return cameraEx.getClass().getMethod(name).invoke(cameraEx);}
     private void listen(Object owner,String setter,final String typeName,final Callback callback)throws Exception{
@@ -125,16 +143,18 @@ final class CameraSession {
             for(String field:new String[]{"PROP_MODEL_NAME","PROP_VERSION_PLATFORM"})try{
                 String value=(String)props.getMethod("getString",String.class).invoke(null,props.getField(field).get(null));
                 event("device",field+"="+value);
+                calibrationIdentity+=field+"="+value+";";
                 if("PROP_MODEL_NAME".equals(field))listener.model(value);
                 if("PROP_VERSION_PLATFORM".equals(field))automaticPreview=CaptureStartup.automaticPreview(value);
             }catch(Exception e){event("device_unavailable",field+" "+cause(e));}
             event("startup_profile",automaticPreview?"sony_api=0/1 preview=automatic defaults=null graphics=plain_android order=camera_lut_raw":"sony_api=newer_or_unknown preview=explicit defaults=auto_release_lock graphics=sony order=display_lut_camera_raw");
-            try{event("firmware",String.valueOf(props.getMethod("getFirmwareVersion").invoke(null)));}catch(Exception e){event("firmware_unavailable",cause(e).toString());}
+            try{String firmware=String.valueOf(props.getMethod("getFirmwareVersion").invoke(null));event("firmware",firmware);calibrationIdentity+="firmware="+firmware+";";}catch(Exception e){event("firmware_unavailable",cause(e).toString());}
             pipeline=new LutCapture(context,new LutCapture.Host(){
                 public void event(String name,String detail){CameraSession.this.event(name,detail);}
                 public void stage(String name,String detail){CameraSession.this.stage(name,detail);}
                 public void raw(Object raw,int shot){receiveRaw(raw,shot);}
             });
+            pipeline.cameraIdentity=calibrationIdentity;
             if(closing){attempt.close();return;}
             stage("Preparing display",automaticPreview?"Plain Android display / Capture Test path":"Initializing Sony graphics before camera open");
             listener.display(!automaticPreview,new Runnable(){public void run(){prepareAssets();}});
@@ -232,10 +252,29 @@ final class CameraSession {
                 public void settings(){listener.controlsMenu();}
                 public void display(){listener.displayToggle();}
                 public void adjustment(String key){listener.adjustment(key);}
-                public void focusHold(boolean active){listener.focusHold(active);}
+                public void focusHold(boolean active){previewHold=active;listener.focusHold(active);}
                 public void event(String name,String value){CameraSession.this.event(name,value);if("magnifier".equals(name))publishViewfinder();}
             });
             controls.open();
+            previewCamera=new PreviewCamera(camera,cameraEx,automaticPreview);previewOwner=new PreviewOwner(previewCamera);
+            try{previewMode=AppConfig.preview(new java.io.File(android.os.Environment.getExternalStorageDirectory(),AppConfig.PATH))[0];}
+            catch(Exception e){event("preview_config_error",e.toString());}
+            if(pipeline.needsCameraInfo()){
+                stage("Reading camera capabilities","First start / recording Creative Style ranges");
+                previewCapabilities(previewCamera.read(),true);
+                if(closing){attempt.close();return;}
+                lutBusy=true;
+                processing.post(new Runnable(){public void run(){
+                    String failure;
+                    try{failure=pipeline.saveCameraInfo();}catch(Throwable e){failure="Camera info not saved: "+cause(e);}
+                    final String error=failure;
+                    submit("startup_camera_info",new Operation(){public void run()throws Exception{
+                        lutBusy=false;if(closing){attempt.close();return;}
+                        if(error.length()>0)listener.controlHint(error);ready();
+                    }});
+                }});
+                return;
+            }
             ready();
         }catch(Throwable e){attempt.close();if(e instanceof Exception)throw (Exception)e;throw new RuntimeException(e);}
     }
@@ -245,6 +284,7 @@ final class CameraSession {
             if(shot!=attempt.shot()){event("stale_shutter","shot="+shot);return;}
             int result=(Integer)args[0];boolean wasPending=attempt.pending();attempt.shutter(result);
             if(!released&&wasPending&&!attempt.pending()){
+                if(calibration!=null)stopCalibration("Shutter ended without an image: "+result);
                 stage("Capture ended","Shutter status="+result+"; no RAW accepted");
                 if(!closing)beginRearm();
             }
@@ -252,20 +292,159 @@ final class CameraSession {
         shutterCallback=callbacks.get(callbacks.size()-1);
     }
     private void installPreview(final int shot)throws Exception{
+        final int barrierToken=previewBarrierGeneration;
         if(previewCallback!=null)callbacks.remove(previewCallback);
         listen(cameraEx,"setPreviewStartListener","com.sony.scalar.hardware.CameraEx$PreviewStartListener",new Callback(){public void call(Object[] args){
             event("preview_start","shot="+shot);
+            if(shot==-1){if(barrierToken==previewBarrierGeneration)finishPreviewBarrier();return;}
             if(shot!=0){if(waitingRearm&&rearmShot==shot)finishRearm();return;}
             if(!waitingPreview)return;waitingPreview=false;
             submit("register",new Operation(){public void run()throws Exception{finishOpen();}});
         }});
         previewCallback=callbacks.get(callbacks.size()-1);
     }
-    private void ready(){
+    private void ready(){ready(false);}
+    private void ready(boolean immediatePreview){
+        if(calibration!=null){attempt.ready();readyForInput=false;nextCalibration();return;}
         attempt.ready();readyGeneration++;inputInitialized=true;readyForInput=true;
         if(controls!=null)try{controls.flush();}catch(Exception e){event("control_flush_error",cause(e).toString());listener.controlHint("Control readback: "+cause(e).getMessage());}
         stage("Ready",pipeline.lutName()+" / "+(previousResult.length()>0?previousResult+" / next "+(attempt.shot()+1):"shot "+(attempt.shot()+1)+" / original-colour preview"));event("ready","next_shot="+(attempt.shot()+1));
         if(!settingsPolling){settingsPolling=true;work.post(settingsPoll);}
+        schedulePreview(immediatePreview?0:350);
+    }
+    private String previewSignature(java.util.Map<String,String> p){
+        StringBuilder s=new StringBuilder(pipeline.lutId());
+        for(String key:new String[]{"scene-mode","color-mode","contrast","saturation","whitebalance","color-temperture-white-balance",
+            "light-balance-for-white-balance","color-compensation-for-white-balance","dro-mode","picture-effect","rgb-matrix-mode"})s.append('|').append(p.get(key));
+        return s.toString();
+    }
+    private void schedulePreview(){schedulePreview(350);}
+    private void schedulePreview(long delay){work.removeCallbacks(resumePreview);if(previewMode!=0)work.postDelayed(resumePreview,delay);}
+    private final Runnable resumePreview=new Runnable(){public void run(){
+        if(closing||released||!readyForInput||!attempt.available()||lutBusy||browsing||calibrating||previewMenu||focusHeld||previewHold||previewBarrier||previewBlocked||!previewHeldKeys.isEmpty())return;
+        if(controls!=null&&(controls.editing()||controls.magnified()))return;
+        if(previewOwner==null||previewOwner.active()||previewMode==0)return;
+        try{
+            String signature=previewSignature(previewCamera.read());
+            if(previewFits==null||!signature.equals(previewBaseline)){preparePreview(false);return;}
+            applyPreview();
+        }catch(Exception e){previewFailure(e);}
+    }};
+    private void previewFailure(Exception error){
+        event("preview_error",cause(error).toString());
+        if(previewOwner!=null&&previewOwner.active()){
+            previewBlocked=true;readyForInput=false;stage("Error","Preview restoration failed; Exit and reopen. "+cause(error));
+        }else{previewMode=0;listener.preview(0,"Preview off / "+cause(error).getMessage(),false);}
+    }
+    private void restorePreview()throws Exception{
+        work.removeCallbacks(resumePreview);
+        if(previewOwner!=null&&previewOwner.active()){
+            long begin=SystemClock.elapsedRealtime();
+            previewNeedsBarrier=true;
+            try{previewOwner.restore();}catch(Exception e){previewBlocked=true;readyForInput=false;throw e;}
+            event("preview_restored","capture baseline verified ms="+(SystemClock.elapsedRealtime()-begin));listener.preview(previewMode,"Preview paused / original colour",false);
+        }
+    }
+    void cyclePreview(){submit("preview_mode",new Operation(){public void run()throws Exception{
+        if(closing||!readyForInput||!attempt.available()||lutBusy||focusHeld||previewHold||previewBlocked)return;
+        preparePreview(true);
+    }});}
+    void selectPreview(final int mode){
+        if(mode<0||mode>=AppConfig.LIVE_NAMES.length)throw new IllegalArgumentException("Unknown live view mode");
+        submit("preview_mode",new Operation(){public void run()throws Exception{
+            if(closing||!readyForInput||!attempt.available()||lutBusy||focusHeld||previewHold||previewBlocked){listener.controlHint("Camera is busy; try again when ready.");return;}
+            if(mode==0){restorePreview();previewMode=0;listener.preview(0,"Preview off",false);listener.previewSelection(0);return;}
+            preparePreview(false,mode);
+        }});
+    }
+    private void preparePreview(final boolean cycle)throws Exception{
+        preparePreview(cycle,-1);
+    }
+    private java.util.Map<String,java.util.Map<String,String>> previewCapabilities(java.util.Map<String,String> baseline,boolean refresh)throws Exception{
+        String context=CameraCacheInfo.context(baseline);
+        java.util.Map<String,java.util.Map<String,String>> capabilities=refresh?null:pipeline.savedCapabilities(context);
+        if(capabilities!=null){event("preview_capabilities","saved record reused");return capabilities;}
+        StylePreview model=pipeline.stylePreview();
+        event("preview_capabilities",model==null?"no calibration":"probing styles / "+(refresh?"explicit refresh":"no compatible record"));
+        capabilities=model==null?new java.util.LinkedHashMap<String,java.util.Map<String,String>>():previewOwner.capabilities(model.styles.keySet());
+        previewNeedsBarrier|=model!=null;
+        pipeline.rememberCapabilities(context,capabilities,previewCamera.matrixSupported());return capabilities;
+    }
+    private void preparePreview(final boolean cycle,final int requested)throws Exception{
+        if(previewOwner==null)return;
+        restorePreview();
+        final int fitMode=requested>=0?requested:cycle?(previewMode+1)%3:previewMode;
+        if(fitMode==0){previewMode=0;listener.preview(0,"Preview off",false);return;}
+        final long begin=SystemClock.elapsedRealtime();
+        final java.util.Map<String,String> baseline=previewCamera.read();
+        final java.util.Map<String,java.util.Map<String,String>> capabilities=fitMode==2?new java.util.LinkedHashMap<String,java.util.Map<String,String>>():previewCapabilities(baseline,false);
+        final boolean matrixSupported=previewCamera.matrixSupported();
+        lutBusy=true;readyForInput=false;readyGeneration++;stage("Preparing preview","Reuse SD fits / compute missing fits");
+        processing.post(new Runnable(){public void run(){
+            PreviewFit fit=null;Throwable failure=null;
+            try{fit=pipeline.fitPreview(baseline,capabilities,matrixSupported,fitMode);}catch(Throwable e){failure=e;}
+            final PreviewFit result=fit;final Throwable error=failure;
+            submit("preview_fit",new Operation(){public void run()throws Exception{
+                lutBusy=false;if(closing){attempt.close();return;}
+                event("preview_prepared","mode="+fitMode+" ms="+(SystemClock.elapsedRealtime()-begin));
+                if(error!=null){previewMode=0;listener.preview(0,"Preview off / fit failed: "+cause(error),false);ready();return;}
+                if(cycle&&!result.supports(fitMode)){
+                    listener.controlHint(fitMode==1?result.styleError:result.matrixError);
+                    if(fitMode==1){preparePreview(true,2);return;}
+                    previewMode=0;listener.preview(0,"Preview off",false);ready();return;
+                }
+                if(!cycle&&requested>=0&&!result.supports(requested)){
+                    listener.controlHint(requested==1?result.styleError:result.matrixError);ready(true);return;
+                }
+                previewFits=result;previewBaseline=previewSignature(baseline);
+                if(cycle||requested>=0)previewMode=fitMode;
+                else if(!result.supports(previewMode)){
+                    String reason=previewMode==1?result.styleError:result.matrixError;previewMode=0;listener.controlHint(reason);
+                }
+                if(result.cacheError.length()>0)listener.controlHint(result.cacheError);
+                listener.preview(previewMode,previewMode==0?"Preview off":AppConfig.LIVE_NAMES[previewMode]+" / ready",false);
+                if(!cycle&&requested>=0)listener.previewSelection(previewMode);
+                ready(true);
+            }});
+        }});
+    }
+    private void applyPreview()throws Exception{
+        long begin=SystemClock.elapsedRealtime();
+        previewNeedsBarrier=true;
+        if(previewMode==1){
+            boolean mismatch=PreviewCache.mismatch(previewCamera.read());
+            java.util.Iterator<StylePreview.Fit> candidates=previewFits.styles.iterator();
+            while(candidates.hasNext()){
+                StylePreview.Fit fit=candidates.next();
+                try{previewOwner.apply(fit);event("preview_applied","mode=1 ms="+(SystemClock.elapsedRealtime()-begin));listener.preview(1,"Style ~ "+PreviewFit.error(fit.mae,fit.p95)+" [chart24] / "+fit.style+" / "+previewFits.source+(mismatch?" / Expected Standard / C0 S0 WB0":""),mismatch);return;}
+                catch(Exception e){event("preview_style_unavailable",fit.style+" "+cause(e));if(previewOwner.active())throw e;candidates.remove();}
+            }
+            previewFits.styleError="All style candidates refused";
+            if(previewFits.matrix!=null){previewMode=2;applyPreview();}
+            else{previewMode=0;listener.preview(0,"Preview off / all style candidates refused",false);}
+        }else if(previewMode==2){
+            try{previewOwner.apply(previewFits.matrix);event("preview_applied","mode=2 ms="+(SystemClock.elapsedRealtime()-begin));listener.preview(2,"Matrix ~ "+PreviewFit.error(previewFits.matrix.mae,previewFits.matrix.p95)+" [RGB4096]",false);}
+            catch(Exception e){if(!previewOwner.active()){previewFits.matrix=null;previewFits.matrixError="Matrix/gamma refused: "+cause(e).getMessage();}throw e;}
+        }
+    }
+    /** A subsequent native preview-start event is required before AF/exposure. */
+    private boolean previewBarrier(int action)throws Exception{
+        if(previewBlocked)throw new IllegalStateException("Preview rollback has not completed");
+        if(previewBarrier){previewAction=Math.max(previewAction,action);return true;}
+        restorePreview();if(!previewNeedsBarrier)return false;
+        previewBarrier=true;previewAction=action;readyForInput=false;stage("Restoring preview","Waiting for original-colour preview before autofocus / capture");
+        final int generation=++previewBarrierGeneration;
+        installPreview(-1);camera.stopPreview();camera.startPreview();
+        work.postDelayed(new Runnable(){public void run(){
+            if(!closing&&!released&&previewBarrier&&generation==previewBarrierGeneration){previewBarrier=false;previewBlocked=true;stage("Error","Original-colour preview did not resume. Exit and reopen.");}
+        }},10000);return true;
+    }
+    private void finishPreviewBarrier(){
+        if(!previewBarrier||closing||released)return;
+        previewBarrier=false;previewNeedsBarrier=false;readyForInput=true;
+        int action=previewAction;previewAction=0;event("preview_capture_barrier","original preview ready");
+        stage("Ready",pipeline.lutName());
+        if(action==2)take();else if(focusHeld)focus(true);else schedulePreview();
     }
     private final Runnable settingsPoll=new Runnable(){public void run(){
         if(closing||released)return;
@@ -284,7 +463,7 @@ final class CameraSession {
     }
     private void readSettings(){readSettings(true);}
     private void readSettings(boolean sync){
-        if(closing||released||!readyForInput||camera==null)return;
+        if(closing||released||!readyForInput||camera==null||(previewOwner!=null&&previewOwner.active()))return;
         int key;boolean refresh;
         synchronized(deliveries){key=settingsKey;settingsKey=-1;refresh=refreshBindings;refreshBindings=false;}
         long begin=SystemClock.elapsedRealtime();
@@ -359,9 +538,14 @@ final class CameraSession {
                     if(!focusHeld&&camera!=null)try{camera.cancelAutoFocus();}catch(Exception e){event("af_cancel_error",e.toString());}
                     if(result!=null){if(closing)result.recycle();else listener.image(result);}
                     previousResult=(failure==null?"":"Processing failed; fallback output / ")+pipeline.saveResult();
+                    if(calibration!=null){
+                        if(failure!=null)calibration.stop("Processing failed: "+failure);
+                        else try{calibration.saved(pipeline.savedFile());}catch(Exception e){calibration.stop(e.getMessage()+" / "+pipeline.saveResult());}
+                    }
                     if(!closing)stage(failure==null?"Complete":"Processing failed",failure==null?
                         pipeline.saveResult()+"; preparing next shot.":failure+". "+pipeline.saveResult());
                     attempt.processed();
+                    if(!closing&&calibration!=null&&calibration.stopping())finishCalibration();
                     if(!closing&&(failure==null||pipeline.recoverable()))beginRearm();
                 }});
             }});
@@ -369,7 +553,7 @@ final class CameraSession {
         if(!posted)LutCapture.release(raw);
     }
     private void beginRearm(){
-        if(!attempt.canRearm()){stage("Capture ended","Capture-stop acknowledgement failed. Exit and reopen.");return;}
+        if(!attempt.canRearm()){stopCalibration("Capture-stop acknowledgement failed");stage("Capture ended","Capture-stop acknowledgement failed. Exit and reopen.");return;}
         try{
             rearmShot=attempt.shot();waitingRearm=true;stage("Resuming preview","Attempt "+rearmShot+" ended; preparing next capture");
             installPreview(rearmShot);
@@ -379,9 +563,9 @@ final class CameraSession {
             if(automaticPreview){finishRearm();return;}
             final int shot=rearmShot;
             work.postDelayed(new Runnable(){public void run(){
-                if(waitingRearm&&!closing&&!released&&rearmShot==shot){waitingRearm=false;stage("Error","Preview did not resume. Exit and reopen.");}
+                if(waitingRearm&&!closing&&!released&&rearmShot==shot){waitingRearm=false;stopCalibration("Preview did not resume");stage("Error","Preview did not resume. Exit and reopen.");}
             }},10000);
-        }catch(Exception e){waitingRearm=false;event("rearm_error",cause(e).toString());stage("Error","Could not prepare next shot. Exit and reopen.");}
+        }catch(Exception e){waitingRearm=false;stopCalibration("Preview recovery failed: "+cause(e));event("rearm_error",cause(e).toString());stage("Error","Could not prepare next shot. Exit and reopen.");}
     }
     private void finishRearm(){
         if(!waitingRearm||closing||released)return;waitingRearm=false;
@@ -389,14 +573,15 @@ final class CameraSession {
             pipeline.rearm(rearmShot+1);installShutter(rearmShot+1);
             if(closing)return;
             attempt.rearm();ready();
-        }catch(Exception e){event("rearm_error",cause(e).toString());stage("Error","Could not unlock next shot. Exit and reopen.");}
+        }catch(Exception e){stopCalibration("Capture rearm failed: "+cause(e));event("rearm_error",cause(e).toString());stage("Error","Could not unlock next shot. Exit and reopen.");}
     }
     void take(){
         // Check when input arrives, not only after a blocking setup RPC returns.
-        if(closing||!readyForInput){event("input_ignored","capture before_ready_or_closing");return;}
+        if(closing||(!readyForInput&&!previewBarrier)){event("input_ignored","capture before_ready_or_closing");return;}
         final int generation=readyGeneration;
         submit("capture",new Operation(){public void run()throws Exception{
-        if(closing||generation!=readyGeneration||!readyForInput||!attempt.available())return;
+        if(closing||generation!=readyGeneration||(!readyForInput&&!previewBarrier)||!attempt.available())return;
+         if(previewBarrier(2))return;
          if(controls!=null){if(controls.editing())return;controls.shutter(true);}
          readyForInput=false;pipeline.armOutputs();feedback.clear();publishViewfinder();stage("Capturing","Waiting for exposure / RAW");attempt.take();
         final int shot=attempt.shot();
@@ -407,10 +592,12 @@ final class CameraSession {
         }}},10000);
     }});}
     void focus(final boolean held){
+        if(calibrating)return;
         if(closing||(!readyForInput&&(held||!inputInitialized))){event("input_ignored","focus held="+held+" before_ready_or_closing");return;}
-        submit("focus",new Operation(){public void run(){
+        submit("focus",new Operation(){public void run()throws Exception{
         focusHeld=held;if(closing||camera==null||attempt.pending())return;
         if(held&&attempt.available()){
+            if(previewBarrier(1))return;
             if(controls!=null)try{controls.shutter(true);}catch(Exception e){event("magnifier_stop_error",cause(e).toString());return;}
             nativeAfDone=false;feedback.start();publishViewfinder();
             camera.autoFocus(new Camera.AutoFocusCallback(){public void onAutoFocus(final boolean ok,Camera owner){
@@ -424,27 +611,34 @@ final class CameraSession {
             if(controls!=null&&controls.magnified())try{controls.magnifierKey(514);}catch(Exception e){event("magnifier_stop_error",cause(e).toString());}
             camera.cancelAutoFocus();
             feedback.clear();publishViewfinder();
+            schedulePreview();
         }
     }});}
-    void cancel(){submit("cancel",new Operation(){public void run()throws Exception{attempt.cancel();}});}
+    void cancel(){submit("cancel",new Operation(){public void run()throws Exception{
+        if(calibration!=null){stopCalibration("Stopped by user");if(calibration==null&&attempt.available())ready();}
+        attempt.cancel();
+    }});}
     void controlRelease(final int key){
         if(ControlLayout.input(key)!=null)return; // Rotary pulses never own a held function.
-        submit("control_release",new Operation(){public void run(){if(controls!=null)controls.release(key);}});
+        submit("control_release",new Operation(){public void run(){previewHeldKeys.remove(key);if(controls!=null)controls.release(key);schedulePreview();}});
     }
-    void menuState(final boolean open){submit("menu_state",new Operation(){public void run(){if(controls!=null)controls.menu(open);}});}
-    void modeControl(final int key){submit("mode_control",new Operation(){public void run(){if(controls!=null)controls.mode(key);readSettings();}});}
+    void menuState(final boolean open){submit("menu_state",new Operation(){public void run()throws Exception{previewMenu=open;if(open)restorePreview();if(controls!=null)controls.menu(open);if(!open)schedulePreview();}});}
+    void modeControl(final int key){submit("mode_control",new Operation(){public void run()throws Exception{
+        if(calibrating){stopCalibration("Mode dial changed");if(calibration==null&&attempt.available())ready();return;}
+        restorePreview();if(controls!=null)controls.mode(key);readSettings();schedulePreview();
+    }});}
     void control(final int key,final int repeat,final int count,final int token){
         if(!readyForInput||closing)return;final int generation=readyGeneration;
         if(ControlLayout.input(key)!=null){queueInput(false,key,repeat,count,token,generation);return;}
         submit("control",new Operation(){public void run(){
             if(controls==null||!readyForInput||generation!=readyGeneration||closing)return;
-            try{controls.key(key,repeat,token,Math.max(1,count));readSettings(false);}
+            try{restorePreview();if(key!=SonyControlAssignments.EV_DIAL)previewHeldKeys.add(key);controls.key(key,repeat,token,Math.max(1,count));readSettings(false);schedulePreview();}
             catch(Exception e){controls.editorFailed(e);readSettings();}
         }});
     }
     void editControl(final String key,final int token){submit("edit_control",new Operation(){public void run(){
         if(controls==null||!readyForInput||closing){listener.panel(ControlPanel.closed(token,"Camera is busy"));return;}
-        try{controls.edit(key,token);}catch(Exception e){controls.editorFailed(e);listener.panel(ControlPanel.closed(token,cause(e).getMessage()));}
+        try{restorePreview();controls.edit(key,token);}catch(Exception e){controls.editorFailed(e);listener.panel(ControlPanel.closed(token,cause(e).getMessage()));}
     }});}
     private final class InputBatch implements Runnable {
         final boolean editor;final int key,repeat,token,generation;int count;
@@ -455,9 +649,11 @@ final class CameraSession {
             synchronized(deliveries){if(pendingInput==this)pendingInput=null;}
             if(controls==null||closing||released||!readyForInput||generation!=readyGeneration)return;
             try{
+                restorePreview();
                 if(editor)controls.action(token,key,count);else controls.key(key,repeat,token,count);
                 readSettings(false);
                 refreshAdjustment(editor?token:-1);
+                schedulePreview();
             }catch(Exception e){controls.editorFailed(e);readSettings(false);}
         }
     }
@@ -487,11 +683,12 @@ final class CameraSession {
         }
         submit("edit_action",new Operation(){public void run(){
         if(controls==null||closing)return;
-        try{if(selection>=0)controls.select(token,selection);else controls.action(token,action,count);readSettings();}
+        try{restorePreview();if(selection>=0)controls.select(token,selection);else controls.action(token,action,count);readSettings();schedulePreview();}
         catch(Exception e){controls.editorFailed(e);readSettings();}
     }});}
     void dismissEditor(final int token){submit("edit_cancel",new Operation(){public void run(){
         if(controls!=null)try{controls.dismiss(token);}catch(Exception e){controls.editorFailed(e);}
+        schedulePreview();
     }});}
     void outputs(final boolean original,final boolean raw,final OutputChange done){
         if(closing||released){done.done("Camera session is closed.");return;}
@@ -501,14 +698,22 @@ final class CameraSession {
             catch(Exception e){done.done("Output setting unavailable: "+cause(e));}
         }});
     }
-    void lutTask(final LutTask task){
+    void lutTask(final LutTask task){lutTask(task,false,false);}
+    void lutTask(final LutTask task,final boolean previewCache,final boolean refreshCapabilities){
         if(closing||released){task.done("Camera session is closed.");return;}
-        submit("lut_task",new Operation(){public void run(){
+        submit("lut_task",new Operation(){public void run()throws Exception{
         if(closing||!readyForInput||!attempt.available()||lutBusy){task.done("Camera is busy; try again when ready.");return;}
+        restorePreview();previewFits=null;
+        final java.util.Map<String,java.util.Map<String,String>> capabilities;
+        final boolean matrixSupported;
+        try{
+            capabilities=previewCache?previewCapabilities(previewCamera.read(),refreshCapabilities):new java.util.LinkedHashMap<String,java.util.Map<String,String>>();
+            matrixSupported=previewCache&&previewCamera.matrixSupported();
+        }catch(Exception e){task.done("Preview capabilities: "+cause(e));throw e;}
         lutBusy=true;readyForInput=false;readyGeneration++;publishViewfinder();stage("LUT operation","Preparing on processing worker");
         processing.post(new Runnable(){public void run(){
             String failure=null;
-            try{task.run(pipeline);}catch(Throwable e){failure=cause(e).toString();event("lut_task_error",failure);}
+            try{task.run(pipeline,capabilities,matrixSupported);}catch(Throwable e){failure=cause(e).toString();event("lut_task_error",failure);}
             final String error=failure;
             submit("lut_complete",new Operation(){public void run()throws Exception{
                 lutBusy=false;task.done(error);
@@ -518,27 +723,104 @@ final class CameraSession {
     }});}
     void gallery(final boolean open,final GalleryChange done){
         if(closing||released){done.done("Camera session is closed.");return;}
-        submit("gallery",new Operation(){public void run(){
+        submit("gallery",new Operation(){public void run()throws Exception{
             if(closing){done.done("Camera session is closing.");return;}
             if(open){
                 if(!readyForInput||!attempt.available()||lutBusy||browsing){done.done("Camera is busy; try again when ready.");return;}
-                browsing=true;readyForInput=false;readyGeneration++;publishViewfinder();
+                restorePreview();browsing=true;readyForInput=false;readyGeneration++;publishViewfinder();
                 if(controls!=null)controls.menu(true);
                 stage("Gallery","Capture paused while browsing");
             }else if(browsing){browsing=false;if(controls!=null)controls.menu(false);ready();}
             done.done(null);
         }});
     }
+    void calibrate(final CalibrationChange change){calibrate(false,change);}
+    void calibrate(final boolean allStyles,final CalibrationChange change){submit("calibration_start",new Operation(){public void run()throws Exception{
+        if(closing||!readyForInput||!attempt.available()||lutBusy||browsing||calibration!=null){change.update("Camera is busy; try again when ready.",false,false);return;}
+        CalibrationRun run;
+        try{
+            restorePreview();
+            if(controls!=null){controls.menu(true);controls.shutter(false);}
+            camera.cancelAutoFocus();focusHeld=false;
+            run=new CalibrationRun(new CalibrationRun.Driver(){
+            public long now(){return SystemClock.elapsedRealtime();}
+            public java.util.Map<String,String> read(){
+                java.util.Map<String,String> result=new java.util.TreeMap<String,String>();
+                for(String part:camera.getParameters().flatten().split(";")){int equals=part.indexOf('=');if(equals>0)result.put(part.substring(0,equals),part.substring(equals+1));}
+                return result;
+            }
+            public void write(java.util.Map<String,String> values)throws Exception{
+                Camera.Parameters patch=automaticPreview?(Camera.Parameters)invoke("createEmptyParameters"):camera.getParameters();
+                if(automaticPreview)patch.set("isEmptyParameters","1");
+                for(java.util.Map.Entry<String,String> e:values.entrySet())patch.set(e.getKey(),e.getValue());
+                camera.setParameters(patch);
+            }
+        },android.os.Environment.getExternalStorageDirectory(),calibrationIdentity,allStyles);}
+        catch(Exception e){if(controls!=null)controls.menu(false);change.update(cause(e).getMessage(),false,false);return;}
+        calibration=run;calibrationChange=change;calibrationFinishError=null;calibrating=true;readyForInput=false;readyGeneration++;
+        pipeline.calibration(true);publishViewfinder();event("calibration_start",run.directory.toString());
+        work.post(calibrationWatch);nextCalibration();
+    }});}
+    private final Runnable calibrationWatch=new Runnable(){public void run(){
+        if(calibration==null||released||closing)return;
+        if(attempt.pending()&&calibration.timedOut()){
+            stopCalibration("Shot exceeded 90 seconds; awaiting camera completion");
+            try{attempt.cancel();}catch(Exception e){event("calibration_cancel_error",cause(e).toString());}
+        }
+        if(calibration!=null){
+            calibrationChange.update(calibrationFinishError!=null?calibrationFinishError:
+                calibration.progress()+"\n"+(calibration.stopping()?"Stopping; waiting for current save":stage)+"\nMENU: stop / wheel: select / OK: execute",true,false);
+            work.postDelayed(this,1000);
+        }
+    }};
+    private void nextCalibration(){
+        final CalibrationRun run=calibration;if(run==null||closing)return;
+        try{
+            if(android.os.Environment.getExternalStorageDirectory().getUsableSpace()<128L*1024*1024)run.stop("Less than 128 MiB free on the SD card");
+            if(!run.next()){if(finishCalibration())ready();return;}
+            stage("Calibration settling","Next measurement / 1.5 second settle");
+            work.postDelayed(new Runnable(){public void run(){
+                if(closing||released||calibration!=run)return;
+                try{
+                    pipeline.armOutputs();
+                    if(!run.expose()){if(finishCalibration())ready();return;}
+                    stage("Capturing","Calibration measurement");attempt.take();
+                }catch(Exception e){stopCalibration("Capture failed: "+cause(e));if(calibration==null&&attempt.available())ready();}
+            }},CalibrationPlan.SETTLE_MS);
+        }catch(Exception e){stopCalibration("Measurement stopped: "+cause(e));if(calibration==null&&attempt.available())ready();}
+    }
+    private void stopCalibration(String reason){
+        if(calibration==null)return;calibration.stop(reason);
+        if(!attempt.pending())finishCalibration();
+    }
+    private boolean finishCalibration(){
+        if(calibration==null)return true;
+        if(attempt.pending())return false;
+        try{
+            previousResult=calibration.finish();event("calibration_finished",previousResult);
+            boolean complete=calibration.complete();
+            calibration=null;calibrationFinishError=null;calibrating=false;pipeline.calibration(false);work.removeCallbacks(calibrationWatch);
+            if(controls!=null)controls.menu(false);
+            calibrationChange.update(previousResult,false,complete);calibrationChange=null;return true;
+        }catch(Exception e){
+            event("calibration_restore_error",cause(e).toString());readyForInput=false;
+            calibrationFinishError="Calibration finish failed: "+cause(e)+"\nMENU: retry stop; Exit app to close.";
+            calibrationChange.update(calibrationFinishError,true,false);return false;
+        }
+    }
     void close(){closing=true;readyForInput=false;submit("close",new Operation(){public void run()throws Exception{
+        if(calibration!=null)calibration.stop("Session closed");
         event("close_request","pending="+attempt.pending()+" lut_busy="+lutBusy);if(!lutBusy)attempt.close();
     }});}
     boolean released(){return released;}
     private void releaseCamera(){
         event("release_begin","");
+        if(previewOwner!=null)try{restorePreview();}catch(Exception e){event("preview_restore_error",cause(e).toString());}
+        if(calibration!=null){finishCalibration();if(calibration!=null){calibration.closeLog();calibration=null;calibrating=false;}}
         if(controls!=null){controls.close();controls=null;}
         if(pipeline!=null){try{pipeline.close();}catch(Throwable e){event("pipeline_close_error",cause(e).toString());}pipeline=null;}
         if(camera!=null)try{camera.release();}catch(Exception e){event("camera_release_error",e.toString());}
-        if(cameraEx!=null)try{invoke("release");}catch(Exception e){event("extended_release_error",cause(e).toString());}
+        if(cameraEx!=null)try{invoke("release");if(previewCamera!=null)previewCamera.cameraReleased();}catch(Exception e){event("extended_release_error",cause(e).toString());}
         camera=null;cameraEx=null;review=null;
         callbacks.clear();
         synchronized(deliveries){

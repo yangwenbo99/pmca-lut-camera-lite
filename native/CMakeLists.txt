@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 11)
 get_filename_component(ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 add_library(pmcalutlite SHARED
     "${ROOT}/native/core.cpp" "${ROOT}/native/lut_cache.cpp"
-    "${ROOT}/native/uyvy.cpp" "${ROOT}/native/device_memory.cpp")
+    "${ROOT}/native/uyvy.cpp" "${ROOT}/native/device_memory.cpp" "${ROOT}/native/preview_fit.cpp")
 target_compile_options(pmcalutlite PRIVATE -O3 -fno-vectorize -fno-slp-vectorize)
 if(ANDROID_ABI STREQUAL "armeabi-v7a")
     target_compile_options(pmcalutlite PRIVATE -marm)

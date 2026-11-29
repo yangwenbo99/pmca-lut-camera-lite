@@ -1,5 +1,16 @@
 # pmca-lut-camera-lite — implementation plan
 
+**0.1.46 update:** [Live preview](LIVE_PREVIEW.md) implements per-style constrained
+fits, matrix/gamma fitting, bundled/replacement calibration, error readouts and
+mode/key preferences. Host validation covers ownership and capture barriers;
+live-view/capture equivalence still requires camera verification.
+
+**0.1.44 update:** [Developer-time colour calibration](COLOUR_CALIBRATION.md) now
+provides bounded automated JPEG measurement with the owner's physical checker.
+The collected camera/firmware-specific responses will inform native-settings
+preview fitting. Measurement acceptance and live-preview integration are still open.
+The starting-point status below is historical; see the milestone log for later work.
+
 Status: **M1 single-shot capture demonstrated on 5R/A7 II; lifecycle/timing
 acceptance still open**, with device evidence through 0.1.11-review1 and cleanup
 checkpoint 0.1.12-m1, smoothness reports for both 0.1.13 menu renderers and

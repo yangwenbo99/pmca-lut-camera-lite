@@ -17,12 +17,13 @@ into the app config, and never replay such values from SD on launch.
 | Menu text and icon sizes | Implemented in 0.1.34: `menu_scale_percent`, `icon_scale_percent` |
 | App-drawn overlay visibility and grid choices | Save when implemented; native display/grid preferences, where used, still come from the camera |
 | Selected LUT | Implemented in 0.1.32: `selected_lut`, a filename within `LUTLITE/LUTS/` or `@SLNEON` for the bundled look |
-| Original-colour vs approximate LUT live preview | Save the app's preview choice when implemented, not the temporary native colour/WB parameters used to produce it |
+| Live preview mode and optional toggle key | Implemented in 0.1.46: `live_view_mode` (0 Off, 1 Creative Style, 2 matrix/gamma), `live_view_key` (0 None or a supported physical key code); temporary native colour/WB settings remain session-only |
 | Graded-only / also save original / also save RAW | Implemented in 0.1.35: `save_original_jpeg` and `save_raw`, mutually exclusive extras; distinct from native quality/size/storage-format parameters |
 | App-generated graded-shot review | Save its enable/duration choice when those controls are implemented |
 | Library/gallery presentation | Save user-facing sort/filter/info choices if those controls are added; not a last-photo reference or transient selection |
 
-Three size preferences, selected LUT and the two output toggles are currently saved. The other rows define where existing planned
+Three size preferences, selected LUT, two output toggles, gallery grid/overview and
+live-preview mode/key are currently saved. The other rows define where existing planned
 features' preferences belong; they add no new settings or speculative keys now.
 
 **Always obtain from the camera, not APP.CFG:** exposure mode, aperture, shutter
@@ -70,6 +71,8 @@ icon_scale_percent=100
 selected_lut=@SLNEON
 save_original_jpeg=false
 save_raw=false
+live_view_mode=0
+live_view_key=0
 ```
 
 Allowed percentages are 80, 100, 120, 140, 170 and 200. The file is created on the first menu
@@ -87,6 +90,18 @@ with a diagnostic event, without overwriting the saved preference.
 Output toggles default to false; if a manually edited file enables both, original
 JPEG takes precedence. See [output modes](OUTPUT_MODES.md) for next-shot application
 and save-failure retry behaviour.
+Live preview defaults to Off with no toggle binding. Invalid mode/key values use
+those defaults; unsupported modes are skipped when cycling. Since 0.1.54, hot-key
+mode changes do not write `APP.CFG`; only accepted mode selections in Settings save
+the startup mode. Saving a key binding preserves that preferred mode, even if the
+current session is using another mode. [Live preview](LIVE_PREVIEW.md)
+documents the choices and `LUTLITE/CONFIG/CAMERA.CAL` calibration override. Native
+colour recipes are fitted on the processing worker and cached under
+`LUTLITE/CACHE/STYLES`; matrix/gamma fits use `LUTLITE/CACHE/MATRIX`. These disposable
+fits are separate from `APP.CFG`. See [cache reuse and baseline warnings](LIVE_PREVIEW_TEST.md).
+**Export camera info** writes `LUTLITE/CONFIG/CAMERA.INF`, a checksummed snapshot of
+calibration/capabilities for the [desktop cache builder](PC_CACHE.md). It does not
+change `CAMERA.CAL` or app preferences, and cache clearing leaves it intact.
 Each save writes and syncs a same-directory `APP.TMP` file, moves an existing
 `APP.CFG` to `APP.BAK`, then publishes the temporary file to the now-unused
 `APP.CFG` name. Every rename targets an unused name. An older backup is removed

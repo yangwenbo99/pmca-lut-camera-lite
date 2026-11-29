@@ -27,8 +27,8 @@ public final class StartupTest {
         Method m=LutCapture.class.getDeclaredMethod(method,types);m.setAccessible(true);
         try{return m.invoke(capture,args);}catch(InvocationTargetException e){throw (Exception)e.getCause();}
     }
-    static File extract(LutCapture capture,String hash)throws Exception{
-        return (File)invoke(capture,"extract",new Class<?>[]{String.class,String.class},"ILDEL400.CUB",hash);
+    static File extract(LutCapture capture)throws Exception{
+        return (File)invoke(capture,"extract",new Class<?>[]{String.class},"ILDEL400.CUB");
     }
     public static void main(String[] args)throws Exception{
         File root=new File(args[0]);final Context context=new Context();context.cache=new File(root,"private-cache");
@@ -64,20 +64,22 @@ public final class StartupTest {
         ScalarProperties.pixels="42";
         try{invoke(capture,"selectMap",new Class<?>[0]);throw new AssertionError();}catch(IOException expected){}
         ScalarProperties.pixels="24";write(new File(lib,"libMAP24R1.so"),map6);
+        check(!((CaptureMemoryMap.Selection)invoke(capture,"selectMap",new Class<?>[0])).reviewed);
+        write(new File(lib,"libMAP24R1.so"),new byte[3]);
         try{invoke(capture,"selectMap",new Class<?>[0]);throw new AssertionError();}catch(IOException expected){}
 
-        byte[] cube="LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n".getBytes("UTF-8");String sha=hash(cube);
+        byte[] cube="LUT_3D_SIZE 2\n0 0 0\n1 0 0\n0 1 0\n1 1 0\n0 0 1\n1 0 1\n0 1 1\n1 1 1\n".getBytes("UTF-8");
         write(new File(context.assets.directory,"ILDEL400.CUB"),cube);
         File old=new File(context.cache,"ILDEL400.CUB"),other=new File(context.cache,"keep.txt");write(old,new byte[3]);write(other,new byte[1]);
-        File cached=extract(capture,sha);check(cached.equals(new File(Environment.external,"LUTLITE/CACHE/ILDEL400.CUB"))&&!old.exists()&&other.exists());
-        context.assets.failRead=true;check(extract(capture,sha).equals(cached)); // Valid cache needs no asset read.
-        write(cached,new byte[3]);
-        try{extract(capture,sha);throw new AssertionError();}catch(IOException expected){check(expected.getMessage().contains(cached.getPath()));}
-        check(!cached.exists());context.assets.failRead=false;extract(capture,sha);
-        try{extract(capture,hash(new byte[1]));throw new AssertionError();}catch(IOException expected){}
-        check(!cached.exists());
+        File cached=extract(capture);check(cached.equals(new File(Environment.external,"LUTLITE/CACHE/ILDEL400.CUB"))&&!old.exists()&&other.exists());
+        byte[] changed=(new String(cube,"UTF-8")+"# modified asset\n").getBytes("UTF-8");
+        write(new File(context.assets.directory,"ILDEL400.CUB"),changed);extract(capture);
+        check(Arrays.equals(changed,java.nio.file.Files.readAllBytes(cached.toPath())));
+        context.assets.failRead=true;
+        try{extract(capture);throw new AssertionError();}catch(IOException expected){check(expected.getMessage().contains(cached.getPath()));}
+        check(!cached.exists());context.assets.failRead=false;extract(capture);
         Environment.external=new File(root,"blocked-card");write(new File(Environment.external,"LUTLITE"),new byte[1]);
-        try{extract(capture,sha);throw new AssertionError();}catch(IOException expected){check(expected.getMessage().contains("LUTLITE/CACHE"));}
+        try{extract(capture);throw new AssertionError();}catch(IOException expected){check(expected.getMessage().contains("LUTLITE/CACHE"));}
 
         // Startup failure after settings changed and sequence opened must restore both.
         camera.actual.set("drive-mode","burst");camera.actual.set("storage-fmt","rawjpeg");CameraSequence.failRegister=true;
@@ -112,6 +114,6 @@ public final class StartupTest {
         CameraSettings snapshot=reader.read(camera,true,525);
         check(snapshot.mode().equals("M")&&snapshot.iso().equals("ISO 800")&&camera.last==lastWrite);
         check(snapshot.binding(0).contains("unavailable")); // Missing Scalar APIs do not fabricate defaults.
-        System.out.println("PASS startup: 5R/A7II map paths, firmware revisions, wrong/corrupt map rejection, SD cache/reuse/partial failure, scoped cleanup, settings/sequence restoration");
+        System.out.println("PASS startup: 5R/A7II map paths, firmware revisions, modified bundled maps/LUTs, map size rejection, SD extraction refresh/failure, scoped cleanup, settings/sequence restoration");
     }
 }

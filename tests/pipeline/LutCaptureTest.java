@@ -43,6 +43,7 @@ public final class LutCaptureTest {
         }
         Bitmap.beforeCreateFromColours=null;Bitmap.failFromColours=0;
         outputModes();
+        calibrationOutput();
         Camera camera=new Camera();camera.actual.set("untouched","keep");LutCapture capture=pipeline(new CameraSequence(),camera);
         Method write=LutCapture.class.getDeclaredMethod("write",Map.class);write.setAccessible(true);
         Map<String,String> patch=new LinkedHashMap<String,String>();patch.put("drive-mode","single");write.invoke(capture,patch);
@@ -91,5 +92,19 @@ public final class LutCaptureTest {
         try{capture.process(raw);throw new AssertionError();}catch(Exception expected){}
         check(raw.releases==1&&sequence.stores==0&&!capture.recoverable());CameraSequence.DefaultDevelopFilter.refuseRaw=false;capture.close();
         System.out.println("PASS output modes: original-before-LUT, two-record drain on grade failure, RAW attached to single JPEG store, ownership and uncertain-store no retry");
+    }
+    static void calibrationOutput()throws Exception{
+        // Real pipeline must bypass even a failing LUT and suppress both configured extras.
+        CameraSequence sequence=new CameraSequence();LutCapture capture=pipeline(sequence,new Camera());
+        CameraSequence.Options options=new CameraSequence.Options();field(capture,"mappedOptions",options);capture.setOutputs(true,false);capture.calibration(true);
+        capture.armOutputs();LutNative.fail=true;Bitmap.colourCreations=0;
+        CameraSequence.RawData raw=new CameraSequence.RawData();check(capture.process(raw)==null);
+        check(sequence.saved.equals(Arrays.asList("original:release"))&&sequence.stores==1&&raw.releases==1&&Bitmap.colourCreations==0);
+        capture.calibration(false);capture.armOutputs();check(options.values.get("RECORD_COUNT").equals(Integer.valueOf(2)));
+        capture.calibration(true);capture.setOutputs(false,true);capture.armOutputs();
+        raw=new CameraSequence.RawData();check(capture.process(raw)==null);check(sequence.saved.get(1).equals("original:release"));
+        capture.calibration(false);capture.armOutputs();LutNative.fail=false;Bitmap result=capture.process(new CameraSequence.RawData());
+        check(sequence.saved.get(2).equals("graded+raw:release"));result.recycle();capture.close();
+        System.out.println("PASS calibration pipeline: ungraded JPEG, no LUT/thumbnail, temporary output override, original/RAW preferences restored");
     }
 }

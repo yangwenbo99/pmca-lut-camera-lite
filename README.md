@@ -12,7 +12,11 @@ cache pressure remains a hypothesis, not an established cause of the speed gap.
 Single-shot capture and correctly graded saved-image appearance have been reported
 on both bodies. Complete lifecycle and matched timing acceptance remain open.
 
-**Current release: 0.1.43-gallery-embedded.** The [embedded gallery](docs/GALLERY_TRIALS.md) is now primary: configurable **2×2–5×5 grids (default 4×4)**, EXIF-first thumbnails without numbering, a larger button-free photo area, top-line image information, a zoom-position overview and confirmed deletion. Settings → Display configures the grid and overview; gallery C1 toggles the overview. Deletion releases the camera first and removes associated RAW with the JPEG. Full-JPEG zoom reaches 32× fit. Also included: [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
+**Current release: 0.1.54-live7-embedded.** Hot-key preview-mode changes are now session-only; selecting a mode in Settings saves the startup preference. Missing-file capability discovery runs at startup, and mode cycling prepares only its destination without the extra post-fit 350 ms wait. [PC cache generation](docs/PC_CACHE.md) supports compiled CUB binaries and both preview methods. The [on-camera preview test build](docs/LIVE_PREVIEW_TEST.md) retains the fitted **13-style A7 II candidate**, including the estimated Neutral endpoint and documented validation limitations. Live-view hardware validation remains pending.
+
+Technical derivation: [Creative Style approximation from checker photographs](docs/STYLE_PREVIEW_MODEL.md) (Typst/PDF).
+
+The [embedded gallery](docs/GALLERY_TRIALS.md) remains primary: configurable **2×2–5×5 grids (default 4×4)**, EXIF-first thumbnails without numbering, a larger button-free photo area, top-line image information, a zoom-position overview and confirmed deletion. Settings → Display configures the grid and overview; gallery C1 toggles the overview. Deletion releases the camera first and removes associated RAW with the JPEG. Full-JPEG zoom reaches 32× fit. Also included: [button-padding fixes](docs/READABLE.md), [original-JPEG and RAW toggles](docs/OUTPUT_MODES.md) and [SD LUT selection](docs/LUT_LIBRARY.md), with **slay Neon** as the bundled default.
 Includes [grids and AF markers with top-left 3:2 and centred 16:9 live view](docs/LIVEVIEW_BOUNDS.md),
 following [focus-area alias selection and readback](docs/FOCUS2.md),
 following [empty Fn layouts and six-slot presentation](docs/FN_FALLBACK.md),
@@ -31,6 +35,10 @@ key/dial assignment inspection, native-assigned actions and setting editors.
 Widgets remain the default; the Canvas
 comparison is available. Fn opens the quick grid; MENU opens Settings, including Clear caches.
 Current-build camera acceptance is pending.
+The [offline calibration analyzer](docs/CALIBRATION_ANALYSIS.md) now supports a
+Classic 24-patch trial: per-frame registration, patch statistics, quality reports
+and held-out native-response validation. Validate a small real photo set before
+running the main calibration capture.
 See [app preferences, text size and SD config](docs/APP_CONFIG.md),
 [screen profiles and icon correction](docs/SCREEN_GEOMETRY.md),
 [capture layout and placement](docs/CAPTURE_LAYOUT.md),
@@ -54,12 +62,13 @@ python3 scripts/bootstrap_dependencies.py
 bash build.sh --release
 ```
 
-Output: `dist/PMCALutCameraLite-0.1.43-gallery-embedded.apk` (run from the repository root).
+Output: `dist/PMCALutCameraLite-0.1.54-live7-embedded.apk` (run from the repository root).
 Use `GALLERY_MODE=sony bash build.sh --release` for the separate Sony-API trial.
 See [controls and comparison instructions](docs/GALLERY_TRIALS.md).
 
 ## Documentation
 
+- [User manual: shooting, screen indicators, controls, LUT import and PC caching](docs/USER_MANUAL.md)
 - [Standalone build setup](docs/BUILD.md)
 - [Working 0.1.9 checkpoint](docs/CHECKPOINT.md)
 - [M1 build, functionality and camera test](docs/M1_BUILD.md)

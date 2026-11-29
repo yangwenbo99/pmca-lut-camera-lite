@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Shared physical/touch navigation for the LUT browser. */
 final class LutMenu {
-    static final int ROWS=7,SELECT=1,GENERATE=2,PREVIEW=3,RESCAN=4,ALL=5,CLEAR=6;
+    static final int ROWS=7,SELECT=1,GENERATE=2,PREVIEW=3,RESCAN=4,ALL=5,CLEAR=6,FIT_ALL=7,EXPORT_INFO=8;
     List<LutFiles.Entry> entries=new ArrayList<LutFiles.Entry>();
     LutFiles.Entry previewed;
     int selected;

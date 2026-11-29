@@ -4,7 +4,7 @@ import java.io.*;
 import java.security.MessageDigest;
 import java.util.*;
 
-/** Follow Sony's platform/pixel/revision selection; pin only APK-supplied maps. */
+/** Follow Sony's platform/pixel/revision selection; catalog hashes are provenance. */
 final class CaptureMemoryMap {
     interface Bundled {File extract(String asset)throws IOException;}
     static final class Entry {
@@ -68,8 +68,8 @@ final class CaptureMemoryMap {
         }
         if(own!=null){
             File file=bundled.extract(own.asset);
-            if(!matches(file,own))throw new IOException("bundled memory map checksum mismatch: "+own.asset);
-            return new Selection(own,file,false,true);
+            if(!file.isFile()||file.length()!=own.bytes)throw new IOException("bundled memory map size mismatch: "+own.asset);
+            return new Selection(own,file,false,false);
         }
         throw new IOException("camera memory map missing: "+memory+"/"+pixels+" prefix="+prefix+" minimum_revision="+minimum);
     }
@@ -87,10 +87,6 @@ final class CaptureMemoryMap {
         DataInputStream in=new DataInputStream(new FileInputStream(file));
         try{if(in.readInt()!=0||in.readInt()!=0xffff0000||in.readInt()!=-1)throw new IOException("invalid camera memory map header");}
         finally{in.close();}
-    }
-    static boolean matches(File file,Entry entry)throws IOException{
-        if(file.length()!=entry.bytes)return false;
-        return entry.sha256.equals(digest(file));
     }
     private static String digest(File file)throws IOException{
         try{

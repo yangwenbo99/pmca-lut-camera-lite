@@ -58,7 +58,97 @@ on-camera speed and quality of this new path remain to be checked.
 default), removes numbering and bottom viewing controls, and adds a persisted
 zoom overview with gallery C1 toggle. Confirmed indexed deletion releases the
 camera before entering a camera-free embedded gallery; RAW+JPEG pairs go together.
-The redesign and deletion still require camera acceptance.
+The owner reports that 0.1.43 appears fine.
+**0.1.44-calibration** adds [automated colour-checker measurement](COLOUR_CALIBRATION.md):
+up to 158 ungraded JPEGs, a 30-minute admission budget, repeated baselines,
+held-out parameter combinations, per-image SD manifests and session restoration.
+Measurement-tool hardware acceptance, reusable fitted profiles and both live-preview
+methods remain pending; this is development-time collection tooling for M3.
+**0.1.45-calibration2** follows the owner's first A7 II run: the camera returned
+`_DSC8090` but the file boundary check failed. Primary-JPEG marker validation now
+permits trailing data, calibration waits up to ten seconds for confirmation, and
+failure diagnostics include path/file state. JPEG-only output is explicit in the UI.
+The JPEG was not supplied; the precise camera-side cause and hardware fix remain unverified.
+The owner subsequently requested offline calibration software before the main run.
+The [Classic 24-patch analyzer](CALIBRATION_ANALYSIS.md) now provides annotation,
+per-frame registration, patch extraction, quality/repeatability reports and a
+held-out-validated candidate native-response model. Eleven host tests pass,
+including a synthetic 79-frame end-to-end run. A six-photo real-checker trial is
+requested before main capture; no camera-derived profile has yet been accepted.
+The subsequent [seven-frame A7 II trial](CALIBRATION_TRIAL.md) registers successfully
+(edge correlation above 0.997), but fails colour-quality checks for clipping/gamut.
+Sony MPO primary-image loading and clearer spread diagnostics are now covered by
+13 passing host tests. A short sRGB/Creative Style follow-up precedes the main run.
+That [six-frame follow-up](CALIBRATION_TRIAL_V2.md) now shows good alignment and
+repeatability, plus clear contrast/saturation effects. On reassessment all six
+frames pass: near-endpoint JPEG channels are now informational rather than blanket
+baseline failures. Per-channel endpoint diagnostics are exported, and all measured
+channels remain in fitting/validation. Sixteen tests pass, including endpoint
+interactions and collapsed neutral scales. The exposure-bracket request is withdrawn;
+the full app-path capture and response validation are next.
+The subsequent [RUN0002 analysis](CALIBRATION_RUN0002.md) confirms 158/158 saved
+files in 18 min 27 s and a successful restoration record. All frames pass individual
+measurement checks and all 36 held-out combinations pass error limits. Two startup
+baselines cause the full-run stability rejection; the remaining 156-frame diagnostic
+fit passes. The owner reports an uncertain possibility of a distant light being
+switched off. The stable segment is now provisionally accepted for development
+with explicit reviewed exclusions, original results preserved and cause unconfirmed.
+The reviewed profile retains 14 baselines and all 36 held-out combinations.
+
+**0.1.46-live1** integrates [live approximation](LIVE_PREVIEW.md): bundled A7 II
+response and custom CAMERA.CAL export/import, one constrained fit per supported
+measured style, matrix/shared-gamma fitting through the production LUT engine,
+MAE/p95 readouts with sampling scope, mode and optional toggle-key preferences,
+transactional restoration and a new-preview-event capture barrier. Independent
+host numerical/export/ownership tests accompany the existing regressions. Live-view
+equivalence, ISP ordering and capture appearance still need hardware verification.
+
+**0.1.47-live2** replaces the live-view mode and toggle-key cycling rows with
+selection submenus. Each opens at the current value; navigation previews the
+selection only, OK applies, and Back cancels. Explicit mode selection reports
+unavailability; the capture-screen toggle key continues cycling supported modes.
+
+**0.1.48-calibration3** adds a separate [seven-style supplementary capture](CALIBRATION_EXTRA.md):
+211 A7 II JPEGs including independent Mono/Sepia WB sweeps, 56 held-out combinations
+and 20 Standard references. Saturation is omitted for tonal styles. Offline review
+checks cross-run setup/reference compatibility and preserves the earlier profile;
+supplemental results are not automatically merged into the app calibration.
+
+**0.1.49-calibration4** replaces the supplementary capture with
+[all 13 styles in one setup](CALIBRATION_FULL.md): 365 JPEGs, 92 held-out combinations
+and 32 Standard references. There is no overall capture time cap. Successful
+completion/restoration starts a 60-second idle-exit countdown, cancelled by input
+or leaving the calibration screen. Full-run analysis builds a self-contained
+`lutlite-chart-response-2` review artifact without using the old run's measurements.
+
+**0.1.50-live3** bundles the fitted RUN0003 13-style candidate for camera tests.
+LTCAL002 export/read preserves tonal WB, inactive saturation and selected pairwise
+interactions; LTCAL001 overrides remain supported. Preview application/restoration
+omits inactive tonal saturation. Neutral's −3 endpoint is explicitly estimated;
+remaining cross-validation failures and quality-rejected frames are documented.
+
+**0.1.51-live4** persists preview fits on SD and adds batch precomputation for all
+LUTs. Creative Style uses a fixed Standard/zero-offset baseline, with a capture
+warning icon and detailed current/expected settings in LUT & output. Matrix/gamma
+is cached per LUT and selecting that mode skips Creative Style fitting. Corrupt or
+stale caches are rebuilt; capture settings retain their existing restoration rules.
+
+**0.1.52-live5** exports camera identity, active calibration and relevant capabilities
+to `LUTLITE/CONFIG/CAMERA.INF`. The desktop utility reuses production Java/C++ code to
+generate compatible compiled CUB binaries and both preview-fit caches, with an
+independent binaries-only mode. Export/generation/app-read interoperability is tested.
+Compatible capability snapshots are also reused across sessions, avoiding the native
+style sweep; first-use discovery saves automatically, and explicit export refreshes it.
+
+**0.1.53-live6** moves missing-file capability discovery to startup before Ready,
+including with preview Off, and publishes on the processing worker. Mode cycling
+prepares only its destination, skips fit work for Off, and removes the extra 350 ms
+wait after fit preparation. Restore/prepare/apply timings are logged separately.
+
+**0.1.54-live7** makes hot-key preview-mode changes session-only. Explicit accepted
+Settings selections save the startup mode; changing the key binding preserves that
+preference rather than persisting a temporary hot-key mode. Readback/restoration
+verification remains enabled.
 Single-shot LUT capture is demonstrated on NEX-5R and A7 II;
 M1 remains open for complete lifecycle checks and matched timings. The owner
 accepts Review1's absent 5R photo review; A7 II shows review and still processes
@@ -90,7 +180,7 @@ The historical Review1 artifact is
 `dist/PMCALutCameraLite-0.1.11-review1.apk`, SHA-256
 `c8b9e6e2d6b28ef9662983e7e8ab3e9fc7b19339716219b3ed33a32cf72b8286`.
 Its source hashes matched the earlier milestone audit. The current source targets
-the primary `dist/PMCALutCameraLite-0.1.43-gallery-embedded.apk`; camera acceptance is pending. Prior
+the primary `dist/PMCALutCameraLite-0.1.45-calibration2-embedded.apk`; calibration camera acceptance is pending. Prior
 diagnostic sources/APKs are preserved locally outside the progress commit.
 
 | Area | Evidence now available | Still open |

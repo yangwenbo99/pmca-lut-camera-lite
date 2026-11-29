@@ -7,7 +7,8 @@ import java.util.Locale;
 /** Immutable parameter readback; missing values never become invented defaults. */
 final class CameraSettings {
     static final String[] KEYS={"scene-mode","aperture","shutter-speed-nume","shutter-speed-deno","iso-sensitivity",
-        "whitebalance","exposure-compensation","exposure-compensation-step","focus-mode","af-mode","focus-area-type","focus-point-x","focus-point-y","face-detection-mode","metering-mode","flash-mode","flash-compensation","picture-size","preview-size","jpeg-quality"};
+        "whitebalance","exposure-compensation","exposure-compensation-step","focus-mode","af-mode","focus-area-type","focus-point-x","focus-point-y","face-detection-mode","metering-mode","flash-mode","flash-compensation","picture-size","preview-size","jpeg-quality",
+        "color-mode","contrast","saturation","light-balance-for-white-balance","color-compensation-for-white-balance"};
     private final Map<String,String> values;
     private final String[] bindings;
     final String input,dials;

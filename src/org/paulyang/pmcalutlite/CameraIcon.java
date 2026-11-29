@@ -9,7 +9,7 @@ import android.graphics.drawable.Drawable;
 
 /** Independently drawn camera symbols; no firmware/application artwork. */
 final class CameraIcon extends Drawable {
-    static final int MODE=0,APERTURE=1,SHUTTER=2,ISO=3,WB=4,EV=5,FOCUS=6,SETTINGS=7,LUT=8,SAVE=9,FLASH=10;
+    static final int MODE=0,APERTURE=1,SHUTTER=2,ISO=3,WB=4,EV=5,FOCUS=6,SETTINGS=7,LUT=8,SAVE=9,FLASH=10,WARNING=11;
     private final int kind;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path=new Path();
@@ -17,6 +17,7 @@ final class CameraIcon extends Drawable {
     private float pixelAspect=1;
     CameraIcon(int kind){
         this.kind=kind;paint.setColor(0xffeeeeee);paint.setStrokeWidth(1.6f);paint.setTextAlign(Paint.Align.CENTER);
+        if(kind==WARNING){paint.setColor(0xffffff40);path.moveTo(16,2);path.lineTo(30,29);path.lineTo(2,29);path.close();}
         if(kind==FLASH){path.moveTo(18,2);path.lineTo(6,17);path.lineTo(13,17);path.lineTo(10,30);path.lineTo(26,12);path.lineTo(18,12);path.close();}
         if(kind==SETTINGS){for(int i=0;i<24;i++){double angle=i*Math.PI/12;float r=i%3==0?14:11;
             float x=16+(float)Math.cos(angle)*r,y=16+(float)Math.sin(angle)*r;if(i==0)path.moveTo(x,y);else path.lineTo(x,y);}path.close();}
@@ -39,6 +40,7 @@ final class CameraIcon extends Drawable {
         canvas.scale(ScreenGeometry.iconX(pixelAspect),ScreenGeometry.iconY(pixelAspect),16,16);
         paint.setStyle(Paint.Style.STROKE);
         switch(kind){
+            case WARNING:canvas.drawPath(path,paint);text(canvas,"!",20);break;
             case MODE:canvas.drawCircle(16,16,13,paint);canvas.drawLine(16,1,16,5,paint);text(canvas,state==null?"PASM":state,state==null||state.length()>1?8:18);break;
             case ISO:canvas.drawRect(2,6,30,26,paint);text(canvas,"ISO",11);break;
             case EV:canvas.drawRect(2,3,30,29,paint);canvas.drawLine(8,10,16,10,paint);canvas.drawLine(12,6,12,14,paint);canvas.drawLine(18,22,26,22,paint);canvas.drawLine(7,25,25,7,paint);break;

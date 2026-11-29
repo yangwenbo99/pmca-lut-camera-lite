@@ -10,6 +10,8 @@ final class CameraIconRail extends View {
     private final CameraIcon[] icons={new CameraIcon(CameraIcon.MODE),new CameraIcon(CameraIcon.WB),new CameraIcon(CameraIcon.FOCUS)};
     private boolean ready=true;
     private boolean held;
+    private boolean previewWarning;
+    private final CameraIcon warning=new CameraIcon(CameraIcon.WARNING);
     private final Paint holdPaint=new Paint(Paint.ANTI_ALIAS_FLAG);
     private float pixelAspect=1;
     private float scale=1;
@@ -22,9 +24,10 @@ final class CameraIconRail extends View {
     }
     void idle(boolean value){if(ready==value)return;ready=value;for(CameraIcon icon:icons)icon.setAlpha(ready?255:170);invalidate();}
     void focusHold(boolean value){if(held!=value){held=value;invalidate();}}
+    void previewWarning(boolean value){if(previewWarning!=value){previewWarning=value;invalidate();}}
     void pixelAspect(float value){
         if(pixelAspect==value)return;pixelAspect=value;
-        for(CameraIcon icon:icons)icon.pixelAspect(value);invalidate();
+        for(CameraIcon icon:icons)icon.pixelAspect(value);warning.pixelAspect(value);invalidate();
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);
@@ -35,6 +38,7 @@ final class CameraIconRail extends View {
             holdPaint.setColor(0xff000000);holdPaint.setTextSize(14);holdPaint.setTextAlign(Paint.Align.CENTER);
             canvas.drawText("HOLD",24,161,holdPaint);
         }
+        if(previewWarning){warning.setBounds(10,170,38,198);warning.draw(canvas);}
         canvas.restore();
     }
 }

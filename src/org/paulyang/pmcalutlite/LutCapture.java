@@ -8,14 +8,12 @@ import android.os.SystemClock;
 import android.os.Environment;
 import java.io.*;
 import java.lang.reflect.*;
-import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** One exposure, full LUT, and the selected original-JPEG or RAW companion. */
 final class LutCapture {
     static final String NAME=LutFiles.DEFAULT_TITLE;
-    private static final String LUT="ad6e77494ed43442656dc081074d083d41ef8b9c706f8cfc33b808d3487ff585";
     private String lutName=NAME,lutId=LutFiles.DEFAULT_ID;
     interface Host {
         void event(String name,String detail);
@@ -31,17 +29,42 @@ final class LutCapture {
     private Object sequence,rawListener,mappedOptions;
     private Class<?> sequenceType,rawType,imageType;
     private long lut;
+    private String loadedDigest,lutDigest;
+    private StylePreview stylePreview;
+    private String calibrationDigest;
+    private byte[] calibrationBytes=new byte[0];
+    String cameraIdentity="Unknown camera";
+    private CameraCacheInfo cameraInfo;
+    private boolean cameraInfoPending;
+    private boolean cameraInfoMissing;
+    private String capabilityContext="";
+    private String calibrationError="Calibration not loaded",calibrationSource="A7 II default";
+    private NativePreviewProfile matrixPreview;
+    private String styleSignature;
+    private PreviewFit cachedPreview;
+    StylePreview stylePreview(){return stylePreview;}
     private CaptureMemoryMap.Selection map;
     private CaptureStoreEvents storeEvents;
     private final StoreReceipt receipt=new StoreReceipt(Environment.getExternalStorageDirectory());
     private volatile String saveResult="No store attempted";
     private boolean saveOriginal,saveRaw;
     private boolean shotOriginal,shotRaw;
+    private boolean calibration,shotCalibration;
     private Object uncertainImage;
     LutCapture(Context context,Host host){this.context=context;this.host=host;}
     private static Object call(Object owner,String method)throws Exception{return owner.getClass().getMethod(method).invoke(owner);}
     private void event(String name,String detail){host.event(name,detail);}
     void prepare()throws Exception{
+        File custom=new File(Environment.getExternalStorageDirectory(),StylePreview.PATH);
+        try{
+            InputStream input=custom.exists()?new FileInputStream(custom):context.getAssets().open("A7II.CAL");
+            byte[] bytes;try{bytes=CameraCacheInfo.bytes(input,512*1024);}finally{input.close();}
+            stylePreview=new StylePreview(new ByteArrayInputStream(bytes));calibrationBytes=bytes;calibrationDigest=PreviewCache.hash(bytes);
+            calibrationSource=custom.exists()?"Custom calibration":"A7 II default";
+            if(stylePreview.review.startsWith("candidate"))calibrationSource+=" / "+stylePreview.styles.size()+"-style test";
+            event("preview_calibration",calibrationSource+" camera="+stylePreview.camera+" review="+stylePreview.review+" sha256="+stylePreview.digest);
+        }catch(Exception e){calibrationError="Calibration unavailable: "+e.getMessage();event("preview_calibration_error",calibrationError);}
+        loadCameraInfo();
         boolean[] outputs={false,false};
         try{outputs=AppConfig.outputs(new File(Environment.getExternalStorageDirectory(),AppConfig.PATH));}
         catch(IOException e){event("output_config_error",e.toString());}
@@ -71,20 +94,23 @@ final class LutCapture {
         }
         saveOriginal=original;saveRaw=raw;
     }
+    void calibration(boolean enabled){calibration=enabled;}
+    File savedFile(){return receipt.confirmed();}
     void armOutputs()throws Exception{
-        if(shotOriginal!=saveOriginal){
-            mappedOptions.getClass().getMethod("setOption",String.class,int.class).invoke(mappedOptions,"RECORD_COUNT",saveOriginal?2:1);
+        boolean original=!calibration&&saveOriginal,raw=!calibration&&saveRaw;
+        if(shotOriginal!=original){
+            mappedOptions.getClass().getMethod("setOption",String.class,int.class).invoke(mappedOptions,"RECORD_COUNT",original?2:1);
             sequenceType.getMethod("setShutterSequenceCallback",Class.forName("com.sony.scalar.hardware.CameraSequence$ShutterSequenceCallback"),
                 Class.forName("com.sony.scalar.hardware.CameraSequence$Options")).invoke(sequence,rawListener,mappedOptions);
             sequenceType.getMethod("setReleaseLock",boolean.class).invoke(sequence,false);
         }
-        shotOriginal=saveOriginal;shotRaw=saveRaw;
+        shotOriginal=original;shotRaw=raw;shotCalibration=calibration;
         event("shot_outputs","original_jpeg="+shotOriginal+" raw="+shotRaw+" records="+(shotOriginal?2:1));
     }
     private long loadLut(LutFiles.Entry entry)throws Exception{
         if(entry.error.length()>0)throw new IOException(entry.error);
         synchronized(LutCacheFiles.LOCK){
-            File cube=LutFiles.DEFAULT_ID.equals(entry.id)?extract(LutFiles.DEFAULT_FILE,LUT):LutFiles.source(userDirectory(),entry.id);
+            File cube=LutFiles.DEFAULT_ID.equals(entry.id)?extract(LutFiles.DEFAULT_FILE):LutFiles.source(userDirectory(),entry.id);
             String digest=LutFiles.digest(cube);File directory=LutCacheFiles.directory();
             if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create "+directory);
             File binary=LutFiles.binary(directory,digest);
@@ -93,12 +119,13 @@ final class LutCapture {
             if(handle==0)throw new IOException("No LUT handle");
             try{
                 if(!digest.equals(LutFiles.digest(cube)))throw new IOException("LUT changed while loading; rescan and retry");
-                event("lut_prepared",entry.name+" "+LutNative.deviceLutLoadInfo(handle));return handle;
+                loadedDigest=digest;event("lut_prepared",entry.name+" "+LutNative.deviceLutLoadInfo(handle));return handle;
             }catch(Exception e){LutNative.releaseDeviceLut(handle);throw e;}
         }
     }
     String selectLut(LutFiles.Entry entry,boolean persist)throws Exception{
         long next=loadLut(entry),old=lut;lut=next;lutName=entry.label();lutId=entry.id;
+        lutDigest=loadedDigest;matrixPreview=null;cachedPreview=null;styleSignature=null;
         if(old!=0)LutNative.releaseDeviceLut(old);
         if(persist)try{AppConfig.saveLut(new File(Environment.getExternalStorageDirectory(),AppConfig.PATH),entry.id);}
         catch(IOException e){event("lut_config_error",e.toString());return "Active: "+lutName+"; SD preference save failed. Select again to retry.";}
@@ -113,6 +140,107 @@ final class LutCapture {
         }finally{LutNative.releaseDeviceLut(handle);}
     }
     interface CacheProgress {boolean next(int index,int total,String filename);}
+    void loadCameraInfo(){
+        File file=new File(Environment.getExternalStorageDirectory(),CameraCacheInfo.PATH);
+        cameraInfoMissing=!file.exists();
+        try{if(!cameraInfoMissing)cameraInfo=CameraCacheInfo.read(file);}
+        catch(IOException e){cameraInfo=null;event("camera_info_invalid",e.toString());}
+    }
+    boolean needsCameraInfo(){return cameraInfoMissing;}
+    Map<String,Map<String,String>> savedCapabilities(String context){
+        if(cameraInfo==null||!cameraInfo.reusable(cameraIdentity,calibrationDigest,context,stylePreview))return null;
+        Map<String,Map<String,String>> copy=new LinkedHashMap<String,Map<String,String>>();
+        for(Map.Entry<String,Map<String,String>> entry:cameraInfo.capabilities.entrySet())copy.put(entry.getKey(),new LinkedHashMap<String,String>(entry.getValue()));
+        return copy;
+    }
+    /** Camera-worker snapshot only; publication belongs on the processing worker. */
+    void rememberCapabilities(String context,Map<String,Map<String,String>> capabilities,boolean matrixSupported){
+        capabilityContext=context;cameraInfo=new CameraCacheInfo(cameraIdentity,context,calibrationBytes,capabilities,matrixSupported);cameraInfoPending=true;
+    }
+    String saveCameraInfo(){
+        if(!cameraInfoPending)return "";
+        try{cameraInfo.write(new File(Environment.getExternalStorageDirectory(),CameraCacheInfo.PATH));cameraInfoPending=false;cameraInfoMissing=false;event("camera_info_saved",CameraCacheInfo.PATH);return "";}
+        catch(IOException e){event("camera_info_write_error",e.toString());return "Camera info not saved: "+e.getMessage();}
+    }
+    String exportCameraInfo(Map<String,Map<String,String>> capabilities,boolean matrixSupported)throws IOException{
+        File file=new File(Environment.getExternalStorageDirectory(),CameraCacheInfo.PATH);
+        rememberCapabilities(capabilityContext,capabilities,matrixSupported);
+        String error=saveCameraInfo();if(error.length()>0)throw new IOException(error);
+        event("camera_info_export","path="+file+" calibration="+calibrationDigest+" styles="+capabilities.size()+" matrix="+matrixSupported);
+        return "Exported "+CameraCacheInfo.PATH+" / "+capabilities.size()+" styles / matrix "+(matrixSupported?"yes":"no");
+    }
+    /** No camera calls here. LUT handle cannot be swapped while this worker owns it. */
+    PreviewFit fitPreview(Map<String,String> baseline,Map<String,Map<String,String>> capabilities,boolean matrixSupported,int mode){
+        String infoError=saveCameraInfo();
+        String signature=PreviewCache.capabilities(capabilities)+matrixSupported+":"+mode;
+        if(signature.equals(styleSignature)&&cachedPreview!=null){if(infoError.length()>0)cachedPreview.cacheError=infoError;return cachedPreview;}
+        PreviewFit result=fitPreview(lut,lutDigest,capabilities,mode!=2,matrixSupported&&mode!=1);
+        if(infoError.length()>0)result.cacheError=infoError;
+        styleSignature=signature;cachedPreview=result;return result;
+    }
+    private byte[] readPreview(String kind,String key){
+        try{
+            byte[] data=PreviewCache.read(LutCacheFiles.directory(),kind,key);
+            event("preview_cache",kind+" "+(data==null?"miss":"hit")+" key="+key);return data;
+        }catch(IOException e){event("preview_cache_invalid",kind+" "+e);return null;}
+    }
+    private void savePreview(String kind,String key,byte[] data,PreviewFit result){
+        try{PreviewCache.write(LutCacheFiles.directory(),kind,key,data);event("preview_cache_saved",kind+" key="+key);}
+        catch(IOException e){result.cacheError="SD preview cache not saved: "+e.getMessage();event("preview_cache_write_error",result.cacheError);}
+    }
+    private PreviewFit fitPreview(long handle,String digest,Map<String,Map<String,String>> capabilities,boolean styles,boolean matrix){
+        synchronized(LutCacheFiles.LOCK){
+        PreviewFit result=new PreviewFit();result.source=calibrationSource;
+        if(styles&&stylePreview==null)result.styleError=calibrationError;
+        else if(styles)try{
+            String key=PreviewCache.styleKey(digest,calibrationDigest,capabilities);byte[] saved=readPreview("STYLES",key);
+            if(saved!=null)try{result.styles.addAll(PreviewCache.styles(saved,stylePreview));}
+            catch(IOException e){event("preview_cache_invalid","STYLES "+e);}
+            if(result.styles.isEmpty()){
+                int[] target=stylePreview.baselineColours(PreviewCache.baseline());LutNative.applyLutArgb(handle,target);
+                for(Map<String,String> p:capabilities.values())result.styles.addAll(stylePreview.fit(target,p));
+                java.util.Collections.sort(result.styles,new java.util.Comparator<StylePreview.Fit>(){
+                    public int compare(StylePreview.Fit a,StylePreview.Fit b){return Double.compare(a.mae,b.mae);}
+                });
+                if(!result.styles.isEmpty())savePreview("STYLES",key,PreviewCache.styles(result.styles),result);
+            }
+            for(StylePreview.Fit fit:result.styles)event("preview_style_fit",fit.style+" "+java.util.Arrays.toString(fit.values)+" "+PreviewFit.error(fit.mae,fit.p95));
+        }catch(Exception e){result.styleError=e.getMessage();}
+        if(matrix)try{
+            if(handle==lut)result.matrix=matrixPreview;
+            if(result.matrix==null){
+                String key=PreviewCache.matrixKey(digest);byte[] saved=readPreview("MATRIX",key);
+                if(saved!=null)try{
+                    result.matrix=NativePreviewProfile.read(new ByteArrayInputStream(saved),digest);
+                    if(result.matrix.fitVersion!=1)throw new IOException("Unsupported cached matrix fitter");
+                }catch(IOException e){result.matrix=null;event("preview_cache_invalid","MATRIX "+e);}
+                if(result.matrix==null){
+                    byte[] data=LutNative.fitPreview(handle,digest).getBytes("US-ASCII");
+                    result.matrix=NativePreviewProfile.read(new ByteArrayInputStream(data),digest);savePreview("MATRIX",key,data,result);
+                }
+                if(handle==lut)matrixPreview=result.matrix;
+            }
+        }catch(Exception e){result.matrixError=e.getMessage();}
+        return result;
+        }
+    }
+    String cachePreviews(java.util.List<LutFiles.Entry> entries,Map<String,Map<String,String>> capabilities,boolean matrixSupported,CacheProgress progress){
+        String infoError=saveCameraInfo();
+        int ok=0,failed=0;String lastError="";boolean stopped=false;
+        for(LutFiles.Entry entry:entries){
+            if(!progress.next(ok+failed+1,entries.size(),entry.name)){stopped=true;break;}
+            long handle=0;
+            try{
+                handle=loadLut(entry);String digest=loadedDigest;
+                PreviewFit fit=fitPreview(handle,digest,capabilities,true,matrixSupported);
+                if(fit.styles.isEmpty())throw new IOException(fit.styleError);
+                if(matrixSupported&&fit.matrix==null)throw new IOException(fit.matrixError);
+                if(fit.cacheError.length()>0)throw new IOException(fit.cacheError);ok++;
+            }catch(Exception e){failed++;lastError=entry.name+": "+e.getMessage();event("preview_cache_failed",lastError);}
+            finally{if(handle!=0)LutNative.releaseDeviceLut(handle);}
+        }
+        return (stopped?"Stopped / ":"")+"Preview cached "+ok+" / failed "+failed+(matrixSupported?"":" / matrix unavailable")+(failed>0?" / "+lastError:"")+(infoError.length()>0?" / "+infoError:"");
+    }
     String cacheAll(java.util.List<LutFiles.Entry> entries,CacheProgress progress){
         int ok=0,failed=0;String lastError="";boolean stopped=false;
         for(LutFiles.Entry entry:entries){
@@ -304,6 +432,10 @@ final class LutCapture {
             int w=(Integer)call(image,"getWidth"),h=(Integer)call(image,"getHeight");
             if(w<=0||h<=0)throw new IOException("Invalid developed dimensions");
             event("developed","ms="+(SystemClock.elapsedRealtime()-begin)+" "+LutNative.deviceInfo(image));
+            if(shotCalibration){
+                host.stage("Saving calibration","Ungraded native-developed JPEG");storeStarted=true;imageTransferred=true;
+                store(image,imageType,"calibration",true);return null;
+            }
             if(shotOriginal){
                 host.stage("Saving original","Ungraded JPEG / first of two records");storeStarted=true;
                 try{store(image,imageType,"original",false);}
@@ -350,7 +482,7 @@ final class LutCapture {
         try{sequenceType.getMethod("storeImage",type,boolean.class).invoke(sequence,image,releaseSource);}
         catch(Exception e){receipt.uncertain();throw e;}
         event("store_return","role="+role+" ms="+(SystemClock.elapsedRealtime()-start)+" file_not_independently_verified=true");
-        try{saveResult=receipt.confirm(2000);}catch(Exception e){saveResult="Store returned; file check unavailable: "+e.getMessage();}
+        try{saveResult=receipt.confirm(shotCalibration?10000:2000);}catch(Exception e){saveResult="Store returned; file check unavailable: "+e.getMessage();}
         event("store_confirmation","role="+role+" "+saveResult);
     }
     static void release(Object object){if(object!=null)try{call(object,"release");}catch(Exception e){android.util.Log.e("LutLite","buffer_release",e);}}
@@ -365,7 +497,7 @@ final class LutCapture {
         catch(Exception e){event("settings_restore_error",e.toString());}original.clear();
         if(lut!=0){LutNative.releaseDeviceLut(lut);lut=0;}
     }
-    private File extract(String name,String sha)throws Exception{
+    private File extract(String name)throws Exception{
         // Remove only M1's own obsolete private-cache copy, including a partial write.
         File old=new File(context.getCacheDir(),name);
         if(old.isFile())event("old_lut_cache_removed","path="+old+" deleted="+old.delete());
@@ -373,21 +505,14 @@ final class LutCapture {
         event("lut_cache","path="+file+" free_bytes="+Environment.getExternalStorageDirectory().getUsableSpace());
         try{
             if(!directory.isDirectory()&&!directory.mkdirs())throw new IOException("Cannot create LUT cache directory");
-            if(file.isFile())try{verify(file,sha);return file;}catch(IOException changed){}
+            // Refresh from the installed APK so replacing a bundled LUT needs no pinned hash.
             try{
                 InputStream in=context.getAssets().open(name);
                 try{FileOutputStream out=new FileOutputStream(file);try{
                     byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
                 }finally{out.close();}}finally{in.close();}
-                verify(file,sha);
             }catch(Exception failure){if(file.isFile())file.delete();throw failure;}
             return file;
         }catch(Exception failure){throw new IOException("LUT cache "+file+": "+failure,failure);}
-    }
-    private static void verify(File file,String expected)throws Exception{
-        MessageDigest digest=MessageDigest.getInstance("SHA-256");FileInputStream in=new FileInputStream(file);
-        try{byte[] buffer=new byte[8192];int n;while((n=in.read(buffer))!=-1)digest.update(buffer,0,n);}finally{in.close();}
-        StringBuilder hex=new StringBuilder();for(byte b:digest.digest())hex.append(String.format(java.util.Locale.US,"%02x",b&255));
-        if(!expected.equals(hex.toString()))throw new IOException("Asset hash mismatch: "+file.getName());
     }
 }

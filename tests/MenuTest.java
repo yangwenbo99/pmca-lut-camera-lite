@@ -39,10 +39,12 @@ public final class MenuTest {
         menu.move(100);check(menu.selected()==menu.count()-1);
         int selection=menu.selected();menu.canvas=true;check(menu.selected()==selection);
         menu.move(-100);check(menu.selected()==0);
-        boolean[] seen=new boolean[116];visit(menu,seen);
+        boolean[] seen=new boolean[SettingsMenu.LIVE_KEY_BASE+AppConfig.LIVE_KEYS.length];visit(menu,seen);
         for(int id=0;id<=SettingsMenu.DISPLAY;id++)check(seen[id]);
         for(int id=SettingsMenu.SIZE_BASE;id<SettingsMenu.SIZE_BASE+6;id++)check(seen[id]);
         check(seen[SettingsMenu.MENU_SIZE]&&seen[SettingsMenu.ICON_SIZE]);
+        check(seen[SettingsMenu.CACHE_PREVIEWS]&&menu.value(SettingsMenu.CACHE_PREVIEWS,false,false).contains("C0 S0 WB0"));
+        check(seen[SettingsMenu.EXPORT_CAMERA_INFO]&&menu.value(SettingsMenu.EXPORT_CAMERA_INFO,false,false).contains("CAMERA.INF"));
         check(seen[SettingsMenu.SAVE_ORIGINAL]&&seen[SettingsMenu.SAVE_RAW]);
         check(seen[SettingsMenu.GALLERY_GRID]&&seen[SettingsMenu.GALLERY_OVERVIEW]);
         check(menu.value(SettingsMenu.GALLERY_GRID,false,false).startsWith("4 x 4"));
@@ -80,6 +82,20 @@ public final class MenuTest {
         menu.move(1);check(menu.chosenPercent()==200&&menu.first()==5);check(menu.back());
         selectItem(menu,SettingsMenu.ICON_SIZE);check(menu.enter()&&menu.chosenPercent()==200&&menu.sizeKind()==2);check(menu.back());
         selectItem(menu,SettingsMenu.TEXT_SIZE);check(menu.enter()&&menu.chosenPercent()==120&&menu.sizeKind()==0);
+
+        menu.showRoot();selectItem(menu,SettingsMenu.LUT_CATEGORY);check(menu.enter());
+        menu.preview(2,623,false);selectItem(menu,SettingsMenu.LIVE_MODE);check(menu.enter());
+        check(menu.title().equals("Live view mode")&&menu.count()==3&&menu.chosenPreview()==2&&!menu.choosingPreviewKey());
+        check(menu.value(menu.selectedItem(),false,false).startsWith("Current /"));
+        menu.select(0);check(menu.chosenPreview()==0&&menu.value(SettingsMenu.LIVE_MODE,false,false).startsWith(AppConfig.LIVE_NAMES[2]));
+        check(menu.back()&&menu.selectedItem()==SettingsMenu.LIVE_MODE&&menu.enter()&&menu.chosenPreview()==2);
+        check(menu.back());selectItem(menu,SettingsMenu.LIVE_KEY);check(menu.enter());
+        check(menu.title().equals("Live view toggle key")&&menu.choosingPreviewKey()&&menu.chosenPreview()==623);
+        menu.select(5);check(menu.first()==5&&menu.chosenPreview()==513&&menu.label(menu.selectedItem()).equals("Soft key B"));
+        check(menu.back()&&menu.selectedItem()==SettingsMenu.LIVE_KEY&&menu.enter()&&menu.chosenPreview()==623);
+        menu.preview(2,623,true);check(menu.value(menu.selectedItem(),false,false).contains("retry"));
+        menu.select(0);check(menu.chosenPreview()==0&&menu.label(menu.selectedItem()).equals("None"));
+        check(menu.back()&&menu.back()&&menu.root());
 
         MenuKeys keys=new MenuKeys();
         route(keys,0,514,0,0,false,MenuKeys.OPEN);

@@ -35,6 +35,11 @@ public final class CameraSessionTest {
         public void adjustment(String key){adjustment=key;}
         volatile boolean focusHeld;
         public void focusHold(boolean active){focusHeld=active;}
+        final BlockingQueue<String> previewTexts=new LinkedBlockingQueue<String>();
+        volatile boolean previewWarning;
+        public void preview(int mode,String text,boolean warning){previewWarning=warning;previewTexts.add(mode+":"+text);}
+        final BlockingQueue<Integer> previewSelections=new LinkedBlockingQueue<Integer>();
+        public void previewSelection(int mode){previewSelections.add(mode);}
         public void panel(ControlPanel value){panels.add(value);}
         public void controlHint(String text){}
         public void controlsMenu(){}
@@ -278,12 +283,12 @@ public final class CameraSessionTest {
             ScalarProperties.platform=platform;final Listener listener=new Listener();CameraSession s=start(listener);listener.shotsReady.take();
             final CountDownLatch entered=new CountDownLatch(1),proceed=new CountDownLatch(1),done=new CountDownLatch(1),rejected=new CountDownLatch(1);
             final LutCapture pipe=LutCapture.latest;CameraEx ex=CameraEx.latest;
-            s.lutTask(new CameraSession.LutTask(){public void run(LutCapture capture)throws Exception{
+            s.lutTask(new CameraSession.LutTask(){public void run(LutCapture capture,java.util.Map<String,java.util.Map<String,String>> capabilities,boolean matrix)throws Exception{
                 check(capture==pipe&&Thread.currentThread().getName().equals("lite-process"));entered.countDown();await(proceed);
                 if(!close)throw new java.io.IOException("fixture bad LUT");
             }public void done(String error){check(close?error==null:error.contains("fixture bad LUT"));done.countDown();}});
             await(entered);s.take();s.focus(true);
-            s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c){throw new AssertionError("concurrent LUT task");}public void done(String error){check(error.contains("busy"));rejected.countDown();}});
+            s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c,java.util.Map<String,java.util.Map<String,String>> capabilities,boolean matrix){throw new AssertionError("concurrent LUT task");}public void done(String error){check(error.contains("busy"));rejected.countDown();}});
             await(rejected);check(ex.takes==0&&ex.camera.focusRequests==0&&pipe.closes==0);
             if(close){s.close();await(listener.closeRequest);check(ex.releases==0&&pipe.closes==0);}
             proceed.countDown();await(done);
@@ -293,7 +298,7 @@ public final class CameraSessionTest {
         ScalarProperties.platform="1.1";
         // A pending exposure owns the pipeline: LUT work must not enter it.
         final Listener l=new Listener();CameraSession s=start(l);s.take();await(l.taken);final CountDownLatch refused=new CountDownLatch(1);
-        s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c){throw new AssertionError("LUT task during shot");}public void done(String error){check(error.contains("busy"));refused.countDown();}});
+        s.lutTask(new CameraSession.LutTask(){public void run(LutCapture c,java.util.Map<String,java.util.Map<String,String>> capabilities,boolean matrix){throw new AssertionError("LUT task during shot");}public void done(String error){check(error.contains("busy"));refused.countDown();}});
         await(refused);s.close();await(l.canceled);CameraEx.latest.shutter.onShutter(1);await(l.closed);
         System.out.println("PASS LUT worker ownership: capture exclusion, serialized tasks, failure recovery, camera-queue responsiveness and deferred close");
     }

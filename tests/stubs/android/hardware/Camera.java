@@ -7,6 +7,7 @@ public class Camera {
     public static class Parameters {
         final Map<String,String> values=new LinkedHashMap<String,String>();
         public void set(String key,String value){values.put(key,value);}
+        public void remove(String key){values.remove(key);}
         public String get(String key){return values.get(key);}
         public String flatten(){StringBuilder s=new StringBuilder();for(Map.Entry<String,String> e:values.entrySet())s.append(e.getKey()).append('=').append(e.getValue()).append(';');return s.toString();}
         public void setFocusMode(String mode){set("focus-mode",mode);}
@@ -18,8 +19,9 @@ public class Camera {
     public Parameters getParameters(){reads++;Parameters copy=new Parameters();copy.values.putAll(actual.values);return copy;}
     public final Set<String> refusedFocusAreas=new HashSet<String>();
     public final Map<String,String> focusAliases=new HashMap<String,String>();
-    public int isoWrites;
+    public int isoWrites,styleWrites;
     public void setParameters(Parameters p){
+        if(p.get("color-mode")!=null)styleWrites++;
         if(refusedFocusAreas.contains(p.get("focus-area-type")))throw new IllegalStateException("focus area refused");
         if(p.get("iso-sensitivity")!=null)isoWrites++;last=p;actual.values.putAll(p.values);
         String alias=focusAliases.get(p.get("focus-area-type"));if(alias!=null)actual.set("focus-area-type",alias);

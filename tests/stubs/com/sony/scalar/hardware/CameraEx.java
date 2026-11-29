@@ -61,6 +61,7 @@ public final class CameraEx {
     public void adjustProgramLine(int delta){program+=delta;}
     public static final class ParametersModifier {
         final Camera.Parameters p;ParametersModifier(Camera.Parameters p){this.p=p;}
+        public void setRGBMatrix(int[] values){StringBuilder s=new StringBuilder();for(int v:values){if(s.length()>0)s.append(',');s.append(v);}p.set("rgb-matrix",s.toString());p.set("rgb-matrix-mode","true");}
         public List<String> getSupportedAutoFocusModes(){return Arrays.asList("af-s","af-c","af-a");}
         public String getAutoFocusMode(){return p.get("auto-focus-mode");}
         public void setAutoFocusMode(String value){p.set("auto-focus-mode",value);}
@@ -79,6 +80,21 @@ public final class CameraEx {
         public int getPreviewMagnificationTimeOnManualFocus(){return 0;}
     }
     public ParametersModifier createParametersModifier(Camera.Parameters p){return new ParametersModifier(p);}
+    public GammaTable gamma,createdGamma;public boolean failDetach,failAttach;
+    public static final class GammaTable {
+        public byte[] bytes=new byte[2048];public int releases;public boolean corrupt;
+        public int getSize(){return bytes.length;}
+        public void setPictureEffectGammaForceOff(boolean value){if(value)throw new AssertionError();}
+        public int write(java.io.InputStream in)throws java.io.IOException{return in.read(bytes);}
+        public int read(byte[] out){System.arraycopy(bytes,0,out,0,out.length);if(corrupt)out[0]++;return out.length;}
+        public void release(){releases++;if(releases>1)throw new AssertionError("gamma double release");}
+    }
+    public GammaTable createGammaTable(){createdGamma=new GammaTable();return createdGamma;}
+    public GammaTable getExtendedGammaTable(){return gamma;}
+    public void setExtendedGammaTable(GammaTable table){
+        if(failDetach&&table!=createdGamma)throw new IllegalStateException("detach failed");
+        gamma=table;if(failAttach&&table==createdGamma)throw new IllegalStateException("partially attached");
+    }
     public interface PreviewMagnificationListener {void onChanged(boolean on,int ratio,int level,Pair<Integer,Integer> position);void onInfoUpdated(boolean turning,Pair<Integer,Integer> position);}
     public PreviewMagnificationListener magnifier;public int magnified;
     public void setPreviewMagnificationListener(PreviewMagnificationListener value){magnifier=value;}

@@ -23,6 +23,13 @@ public final class CameraSettingsTest {
         check(actual.binding(0).equals("Unassigned")&&actual.raw("whitebalance").equals("daylight")&&empty.raw("whitebalance").equals("--"));
         check(actual.withAutoIso(640).iso().equals("ISO A 640")&&actual.iso().equals("ISO Auto"));
         check(actual.withAutoIso(0).iso().equals("ISO Auto")&&actual.withAutoIso(-1).iso().equals("ISO Auto"));
+        SettingsMenu warning=new SettingsMenu();warning.snapshot(actual);
+        check(warning.label(SettingsMenu.PREVIEW_BASELINE).equals("Style preview warning"));
+        Map<String,String> baseline=new LinkedHashMap<String,String>();baseline.put("color-mode","standard");
+        for(String key:new String[]{"contrast","saturation","light-balance-for-white-balance","color-compensation-for-white-balance"})baseline.put(key,"0");
+        warning.snapshot(new CameraSettings(baseline,new String[0],"",""));check(warning.label(SettingsMenu.PREVIEW_BASELINE).equals("Style preview baseline"));
+        baseline.put("contrast","2");warning.snapshot(new CameraSettings(baseline,new String[0],"",""));
+        check(warning.label(SettingsMenu.PREVIEW_BASELINE).equals("Style preview warning")&&warning.value(SettingsMenu.BASELINE_DETAIL+1,false,false).equals("Warning: 2 / expected 0"));
         values.put("scene-mode","movie");values.put("aperture","NaN");values.put("shutter-speed-nume","0");values.put("shutter-speed-deno","0");
         CameraSettings bad=new CameraSettings(values,new String[0],"","");check(bad.mode().equals("movie")&&bad.aperture().equals("F--")&&bad.shutter().equals("--"));
         Source source=new Source();

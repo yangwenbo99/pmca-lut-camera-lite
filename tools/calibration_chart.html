@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Classic 24-patch annotation</title>
+<style>body{font:18px sans-serif;max-width:1200px;margin:20px auto}canvas{width:100%;border:1px solid #888;cursor:crosshair}button{font:inherit;margin:8px;padding:8px}pre{white-space:pre-wrap}</style>
+<h1>Mark four corner-patch centres</h1>
+<p>Orient the chart with the neutral row at the bottom, white to black from left to right.
+Click the <b>centres</b> of patches <b>1 (top-left brown), 6 (top-right), 24 (bottom-right black), 19 (bottom-left white)</b>, in that order.
+Do not click the chart/card's outer corners.</p>
+<p id="status">Loading reference…</p>
+<canvas id="chart"></canvas>
+<button id="undo">Undo last point</button><button id="save" disabled>Download chart.json</button>
+<p>Open the downloaded JSON in an editor to add optional per-frame corner-patch centres under
+<code>"frames": {"filename.JPG": [[x,y],[x,y],[x,y],[x,y]]}</code>.
+Coordinates use the full-size image after EXIF orientation. The analysis report will show the actual sampling polygons.</p>
+<p>For a small image-only trial, add all unchanged baseline filenames to the JSON's <code>baselines</code> list.
+This enables repeatability measurements without a camera manifest. Do not list adjusted-setting images as baselines.</p>
+<pre id="coordinates"></pre>
+<script>
+const config=__CONFIG__, image=new Image(), canvas=document.getElementById('chart'), ctx=canvas.getContext('2d');
+const points=[], labels=['1: brown / top-left','6: top-right','24: black / bottom-right','19: white / bottom-left'];
+function draw(){
+  ctx.drawImage(image,0,0);ctx.strokeStyle='#00ff00';ctx.fillStyle='#fff';ctx.lineWidth=2;ctx.font='18px sans-serif';
+  points.forEach((p,i)=>{let x=p[0]*canvas.width/config.image_size[0],y=p[1]*canvas.height/config.image_size[1];
+    ctx.beginPath();ctx.arc(x,y,6,0,2*Math.PI);ctx.stroke();ctx.fillText(labels[i],x+10,y-10);});
+  document.getElementById('status').textContent=points.length<4?'Next: '+labels[points.length]:'Four centres marked. Check the order, then download.';
+  document.getElementById('save').disabled=points.length!==4;
+  document.getElementById('coordinates').textContent=JSON.stringify(points,null,2);
+}
+image.onload=()=>{canvas.width=image.width;canvas.height=image.height;draw();};
+image.src='data:image/jpeg;base64,__IMAGE__';
+canvas.onclick=e=>{if(points.length===4)return;const r=canvas.getBoundingClientRect();
+  points.push([(e.clientX-r.left)*config.image_size[0]/r.width,(e.clientY-r.top)*config.image_size[1]/r.height]);draw();};
+document.getElementById('undo').onclick=()=>{points.pop();draw();};
+document.getElementById('save').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({...config,corners:points},null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='chart.json';a.click();URL.revokeObjectURL(url);};
+</script>
