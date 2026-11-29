@@ -184,6 +184,13 @@ a side icon rail. Placement and icon aspect are adapted to the camera/display.
 On the LCD, 3:2 preview is top-left aligned; 16:9 is centred. The app aligns its
 guidelines and AF markers to the preview area rather than stretching the image.
 
+![Capture-screen map: top status, side icons, AF guides, bottom exposure values and style-baseline warning on narrower and wide displays.](figures/capture-layout.svg)
+
+*Screen map — schematic examples, not camera screenshots. Numbered circles are
+guide annotations. The rail is on the right at physical display aspect ≥1.6,
+otherwise on the left; an unknown-aspect legacy display defaults to the right.
+Text and icon sizes are independently adjustable, so actual spacing can differ.*
+
 ### Top status line
 
 | Example / text | Meaning |
@@ -235,6 +242,11 @@ aperture. Readouts dim while the app is not ready for shooting.
 
 ### Icons, AF indicators and guidelines
 
+![Capture symbol key showing mode, focus, HOLD, baseline warning and the white-balance variants.](figures/capture-symbols.svg)
+
+*Symbol key — the shapes follow the app's original renderer. HOLD and the warning
+are optional state indicators, shown separately here.*
+
 | Indicator | Meaning |
 | --- | --- |
 | Mode-dial icon with `P`, `A`, `S`, `M` | Current exposure mode readback. `?` means unrecognized/unavailable. |
@@ -253,6 +265,11 @@ aperture. Readouts dim while the app is not ready for shooting.
 The current icon rail does **not** provide battery, JPEG-quality or RAW-enabled
 icons. Check output mode in Settings and size/quality in the native camera.
 DISP, when routed through its supported native assignment, toggles app overlays.
+
+![Focus feedback: yellow pending, green focused and orange failed; native review followed by persistent app review and half-press return to live view.](figures/focus-review.svg)
+
+*Focus and review — AF feedback is distinct from the rail's focus-mode icon.
+The review sequence illustrates the two appearances described in section 3.*
 
 ## 5. Camera settings and compatibility
 
@@ -354,6 +371,11 @@ publication is in progress; **Not saved / retry** means the session value has no
 been persisted. A percentage beside a size item is a UI scale, not image quality.
 
 ### Capture & focus
+
+![Settings icon key: mode dial, aperture iris, ISO box, WB sun, focus brackets, LUT grid, picture frame, metering bolt and gear.](figures/menu-symbols.svg)
+
+*Menu symbols — these appear beside row labels. The row label defines the action;
+the generic menu symbol does not report the current camera setting.*
 
 | Item | Use / suggested setting |
 | --- | --- |

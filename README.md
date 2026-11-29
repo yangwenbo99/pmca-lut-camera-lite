@@ -68,7 +68,8 @@ See [controls and comparison instructions](docs/GALLERY_TRIALS.md).
 
 ## Documentation
 
-- [User manual: shooting, screen indicators, controls, LUT import and PC caching](docs/USER_MANUAL.md)
+- [Illustrated user manual: shooting, screen indicators, controls, LUT import and PC caching](docs/USER_MANUAL.md)
+  — [printable PDF (local build)](dist/PMCALutCameraLite-UserManual.pdf) · [Typst build instructions](docs/MANUAL_BUILD.md)
 - [Standalone build setup](docs/BUILD.md)
 - [Working 0.1.9 checkpoint](docs/CHECKPOINT.md)
 - [M1 build, functionality and camera test](docs/M1_BUILD.md)
