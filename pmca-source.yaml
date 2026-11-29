@@ -1,0 +1,10 @@
+---
+package: org.paulyang.pmcalutlite
+name: PMCA LUT Camera Lite
+author: yangwenbo99
+desc: In-camera 3D LUT photo grading for Sony PMCA cameras with a lightweight, physical-key-friendly UI that actually runs on older cameras like NEX-5R
+homepage: https://github.com/yangwenbo99/pmca-lut-camera-lite
+release:
+  type: github
+  user: yangwenbo99
+  repo: pmca-lut-camera-lite
